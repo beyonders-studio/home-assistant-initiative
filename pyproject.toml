@@ -1,6 +1,6 @@
 [project]
 name = "home-assistant-initiative"
-version = "0.1.0"
+version = "0.2.0"
 description = "Home Assistant integration for Initiative: calendars, projects as to-do lists, and activity."
 requires-python = ">=3.14"
 license = "MIT"
