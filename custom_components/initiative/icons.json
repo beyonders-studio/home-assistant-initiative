@@ -1,0 +1,54 @@
+{
+  "entity": {
+    "calendar": {
+      "my_tasks": {
+        "default": "mdi:calendar-check"
+      },
+      "person_tasks": {
+        "default": "mdi:calendar-check"
+      }
+    },
+    "event": {
+      "activity": {
+        "default": "mdi:bell-ring-outline"
+      }
+    },
+    "sensor": {
+      "open_tasks": {
+        "default": "mdi:checkbox-blank-outline"
+      },
+      "overdue_tasks": {
+        "default": "mdi:calendar-alert"
+      },
+      "tasks_due_today": {
+        "default": "mdi:calendar-today"
+      },
+      "unread_notifications": {
+        "default": "mdi:bell-badge-outline"
+      },
+      "person_open_tasks": {
+        "default": "mdi:checkbox-blank-outline"
+      },
+      "person_overdue_tasks": {
+        "default": "mdi:calendar-alert"
+      },
+      "person_tasks_due_today": {
+        "default": "mdi:calendar-today"
+      },
+      "person_unread_notifications": {
+        "default": "mdi:bell-badge-outline"
+      }
+    }
+  },
+  "services": {
+    "create_task": {
+      "service": "mdi:checkbox-marked-circle-plus-outline"
+    },
+    "update_task": {
+      "service": "mdi:pencil-box-outline"
+    },
+    "add_comment": {
+      "service": "mdi:comment-plus-outline"
+    }
+  }
+}

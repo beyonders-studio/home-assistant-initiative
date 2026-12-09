@@ -1,0 +1,351 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Initiative",
+        "description": "Create an API key in Initiative under **My Settings › Security › API keys**. A read-only key gives you calendars and lists you can look at but not change.",
+        "data": {
+          "url": "Server address",
+          "api_key": "API key"
+        },
+        "data_description": {
+          "url": "Keep https://initiativetasks.com for Initiative's cloud, or enter the address of your own server.",
+          "api_key": "Starts with ppk_."
+        }
+      },
+      "communities": {
+        "title": "Choose communities",
+        "description": "Pick the communities whose calendars and projects you want in Home Assistant.",
+        "data": {
+          "communities": "Communities"
+        }
+      },
+      "sync": {
+        "title": "Choose what to sync",
+        "description": "Each calendar becomes a calendar entity and each project a to-do list. You can change this later under Configure.",
+        "data": {
+          "calendars": "Calendars",
+          "projects": "Projects",
+          "my_tasks_calendar": "Add a calendar of my tasks",
+          "push_updates": "Push updates"
+        },
+        "data_description": {
+          "my_tasks_calendar": "Shows the tasks assigned to you, and to each person linked under Configure › People, on the day they are due.",
+          "push_updates": "Initiative tells Home Assistant the moment something changes, and automations can react to it. Needs Home Assistant Cloud or an external https address."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Initiative needs a new API key",
+        "description": "The API key for {title} ({url}) stopped working. Create a new one for the same account.",
+        "data": {
+          "api_key": "API key"
+        }
+      },
+      "reconfigure": {
+        "title": "Change the server or API key",
+        "description": "The key must belong to the same Initiative account.",
+        "data": {
+          "url": "Server address",
+          "api_key": "API key"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not reach the server.",
+      "invalid_auth": "Initiative did not accept the API key. It may be mistyped, expired or disabled.",
+      "key_refused": "Initiative refused the key: your account may be suspended or need a second sign-in factor.",
+      "not_initiative": "That address does not look like an Initiative server.",
+      "no_community_chosen": "Choose at least one community.",
+      "wrong_account": "This key belongs to a different Initiative account.",
+      "unknown": "Something unexpected went wrong."
+    },
+    "abort": {
+      "already_configured": "This Initiative account is already set up.",
+      "cannot_connect": "Could not reach the server.",
+      "no_communities": "This account is not in any community yet.",
+      "reauth_successful": "The new API key works.",
+      "reconfigure_successful": "Saved."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Initiative options",
+        "menu_options": {
+          "settings": "What to sync and how",
+          "people": "People"
+        }
+      },
+      "settings": {
+        "title": "Initiative options",
+        "data": {
+          "communities": "Communities",
+          "my_tasks_calendar": "Add a calendar of my tasks",
+          "push_updates": "Push updates",
+          "scan_interval": "Check for changes every"
+        },
+        "data_description": {
+          "push_updates": "Initiative tells Home Assistant the moment something changes, and automations can react to it. Needs Home Assistant Cloud or an external https address.",
+          "scan_interval": "Home Assistant still checks on this schedule when push updates are on.",
+          "my_tasks_calendar": "Shows the tasks assigned to you, and to each person linked under Configure › People, on the day they are due."
+        }
+      },
+      "people": {
+        "title": "Link people",
+        "description": "Link someone in Home Assistant to their own Initiative account. What they tick off or change in Home Assistant is then done as them in Initiative, and they get their own tasks calendar and counts. Changes by anyone not linked, and by automations, are made by this entry's account.\n\nThey create the key in Initiative under **My Settings › Security › API keys**, on the same server. To unlink someone, choose them and leave the key empty.\n\nLinked now:\n{linked}",
+        "data": {
+          "person": "Person",
+          "api_key": "Their API key"
+        },
+        "data_description": {
+          "api_key": "Starts with ppk_. A key limited to one community works, as long as it can make changes."
+        }
+      },
+      "sync": {
+        "title": "Choose what to sync",
+        "data": {
+          "calendars": "Calendars",
+          "projects": "Projects"
+        }
+      }
+    },
+    "error": {
+      "no_community_chosen": "Choose at least one community.",
+      "key_required": "Paste their API key to link them.",
+      "cannot_connect": "Could not reach the server.",
+      "invalid_auth": "Initiative did not accept the API key. It may be mistyped, expired or disabled.",
+      "key_refused": "Initiative refused the key: your account may be suspended or need a second sign-in factor.",
+      "not_initiative": "That address does not look like an Initiative server.",
+      "unknown": "Something unexpected went wrong."
+    },
+    "abort": {
+      "cannot_connect": "Could not reach the server."
+    }
+  },
+  "entity": {
+    "calendar": {
+      "my_tasks": {
+        "name": "My tasks"
+      },
+      "person_tasks": {
+        "name": "Tasks"
+      }
+    },
+    "event": {
+      "activity": {
+        "name": "Activity",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "task_created": "Task created",
+              "task_updated": "Task updated",
+              "task_completed": "Task completed",
+              "task_assigned_to_me": "Task assigned to me",
+              "task_deleted": "Task deleted",
+              "event_created": "Event created",
+              "event_updated": "Event updated",
+              "event_deleted": "Event deleted",
+              "comment_created": "Comment added"
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "open_tasks": {
+        "name": "My open tasks",
+        "unit_of_measurement": "tasks"
+      },
+      "overdue_tasks": {
+        "name": "My overdue tasks",
+        "unit_of_measurement": "tasks"
+      },
+      "tasks_due_today": {
+        "name": "My tasks due today",
+        "unit_of_measurement": "tasks"
+      },
+      "unread_notifications": {
+        "name": "Unread notifications",
+        "unit_of_measurement": "notifications"
+      },
+      "person_open_tasks": {
+        "name": "Open tasks",
+        "unit_of_measurement": "tasks"
+      },
+      "person_overdue_tasks": {
+        "name": "Overdue tasks",
+        "unit_of_measurement": "tasks"
+      },
+      "person_tasks_due_today": {
+        "name": "Tasks due today",
+        "unit_of_measurement": "tasks"
+      },
+      "person_unread_notifications": {
+        "name": "Unread notifications",
+        "unit_of_measurement": "notifications"
+      }
+    }
+  },
+  "exceptions": {
+    "invalid_auth": {
+      "message": "Initiative did not accept the API key."
+    },
+    "wrong_account": {
+      "message": "The API key now belongs to a different Initiative account."
+    },
+    "cannot_connect": {
+      "message": "Could not reach Initiative: {error}"
+    },
+    "update_failed": {
+      "message": "Could not read from Initiative: {error}"
+    },
+    "read_failed": {
+      "message": "Could not read from Initiative: {error}"
+    },
+    "read_only_key": {
+      "message": "The API key is read-only. Create a key that can write to change things from Home Assistant."
+    },
+    "forbidden": {
+      "message": "Initiative did not allow this change."
+    },
+    "not_found": {
+      "message": "Initiative could not find that item. It may have been deleted."
+    },
+    "rate_limited": {
+      "message": "Initiative is getting too many requests. Try again in a minute."
+    },
+    "write_failed": {
+      "message": "Initiative could not save the change: {error}"
+    },
+    "item_not_found": {
+      "message": "No task called \"{item}\" on this list."
+    },
+    "unknown_status": {
+      "message": "\"{status}\" is not a status of this project. Use one of: {statuses}, or backlog, todo, in_progress or done."
+    },
+    "description_too_rich": {
+      "message": "This task's description has more than Home Assistant can show. Edit it in Initiative."
+    },
+    "person_read_only_key": {
+      "message": "{name}'s API key is read-only. Link them again with a key that can make changes."
+    },
+    "person_invalid_auth": {
+      "message": "Initiative no longer accepts {name}'s API key. Link them again under Configure › People."
+    },
+    "person_no_access": {
+      "message": "{name}'s Initiative account can't change this. They may not be in its initiative, or it was deleted."
+    }
+  },
+  "issues": {
+    "push_unavailable": {
+      "title": "Initiative can't push updates to Home Assistant",
+      "description": "Push updates are on for {title}, but Initiative can only deliver to a public https address. Sign in to Home Assistant Cloud or set an external https URL under **Settings › System › Network**, then reload the integration. Until then it checks for changes on its schedule."
+    },
+    "person_invalid_auth": {
+      "title": "{name}'s Initiative key stopped working",
+      "description": "Initiative no longer accepts the API key linked to {name} in {title}. Their counts and tasks calendar are unavailable, and changes they make from Home Assistant fail, until you link them again with a new key under **Configure › People**."
+    }
+  },
+  "selector": {
+    "priority": {
+      "options": {
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High",
+        "urgent": "Urgent"
+      }
+    }
+  },
+  "services": {
+    "create_task": {
+      "name": "Create task",
+      "description": "Adds a task to an Initiative project.",
+      "fields": {
+        "title": {
+          "name": "Title",
+          "description": "What the task is."
+        },
+        "description": {
+          "name": "Description",
+          "description": "More about the task, in Markdown."
+        },
+        "due_date": {
+          "name": "Due date",
+          "description": "The day the task is due."
+        },
+        "due_datetime": {
+          "name": "Due date and time",
+          "description": "The moment the task is due."
+        },
+        "priority": {
+          "name": "Priority",
+          "description": "How urgent the task is."
+        },
+        "status": {
+          "name": "Status",
+          "description": "One of the project's statuses by name, or backlog, todo, in_progress or done. The project's default when left out."
+        },
+        "assign_to_me": {
+          "name": "Assign to me",
+          "description": "Assign the task to whoever runs the action: their linked Initiative account, or this entry's."
+        }
+      }
+    },
+    "update_task": {
+      "name": "Update task",
+      "description": "Changes a task on an Initiative project.",
+      "fields": {
+        "item": {
+          "name": "Task",
+          "description": "The task's title or ID."
+        },
+        "rename": {
+          "name": "New title",
+          "description": "A new title for the task."
+        },
+        "description": {
+          "name": "Description",
+          "description": "A new description, in Markdown."
+        },
+        "due_date": {
+          "name": "Due date",
+          "description": "The day the task is due."
+        },
+        "due_datetime": {
+          "name": "Due date and time",
+          "description": "The moment the task is due."
+        },
+        "clear_due": {
+          "name": "Clear due date",
+          "description": "Remove the task's due date."
+        },
+        "priority": {
+          "name": "Priority",
+          "description": "How urgent the task is."
+        },
+        "status": {
+          "name": "Status",
+          "description": "One of the project's statuses by name, or backlog, todo, in_progress or done."
+        },
+        "assign_to_me": {
+          "name": "Assign to me",
+          "description": "On assigns the task to whoever runs the action (their linked Initiative account, or this entry's); off removes them."
+        }
+      }
+    },
+    "add_comment": {
+      "name": "Add comment",
+      "description": "Comments on a task on an Initiative project.",
+      "fields": {
+        "item": {
+          "name": "Task",
+          "description": "The task's title or ID."
+        },
+        "comment": {
+          "name": "Comment",
+          "description": "What to say, in Markdown."
+        }
+      }
+    }
+  }
+}

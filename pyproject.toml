@@ -1,0 +1,27 @@
+[project]
+name = "home-assistant-initiative"
+version = "0.1.0"
+description = "Home Assistant integration for Initiative: calendars, projects as to-do lists, and activity."
+requires-python = ">=3.14"
+license = "MIT"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "ASYNC", "PL", "D"]
+ignore = ["D203", "D213", "D401", "D107", "D105", "D205", "PLR0917", "PLR0913", "PLR0912", "PLR2004", "PLR0911", "PLC0415", "RUF001"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D", "PLR0915"]
+
+[tool.ruff.lint.isort]
+force-sort-within-sections = true
+known-first-party = ["custom_components"]
+combine-as-imports = true

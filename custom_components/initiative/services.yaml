@@ -1,0 +1,101 @@
+create_task:
+  target:
+    entity:
+      integration: initiative
+      domain: todo
+  fields:
+    title:
+      required: true
+      example: "Take the bins out"
+      selector:
+        text:
+    description:
+      selector:
+        text:
+          multiline: true
+    due_date:
+      selector:
+        date:
+    due_datetime:
+      selector:
+        datetime:
+    priority:
+      selector:
+        select:
+          translation_key: priority
+          options:
+            - low
+            - medium
+            - high
+            - urgent
+    status:
+      example: "In progress"
+      selector:
+        text:
+    assign_to_me:
+      default: false
+      selector:
+        boolean:
+
+update_task:
+  target:
+    entity:
+      integration: initiative
+      domain: todo
+  fields:
+    item:
+      required: true
+      example: "Take the bins out"
+      selector:
+        text:
+    rename:
+      selector:
+        text:
+    description:
+      selector:
+        text:
+          multiline: true
+    due_date:
+      selector:
+        date:
+    due_datetime:
+      selector:
+        datetime:
+    clear_due:
+      default: false
+      selector:
+        boolean:
+    priority:
+      selector:
+        select:
+          translation_key: priority
+          options:
+            - low
+            - medium
+            - high
+            - urgent
+    status:
+      example: "Done"
+      selector:
+        text:
+    assign_to_me:
+      selector:
+        boolean:
+
+add_comment:
+  target:
+    entity:
+      integration: initiative
+      domain: todo
+  fields:
+    item:
+      required: true
+      example: "Take the bins out"
+      selector:
+        text:
+    comment:
+      required: true
+      example: "The washing machine finished at 14:05."
+      selector:
+        text:
+          multiline: true
