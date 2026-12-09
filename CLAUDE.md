@@ -1,6 +1,6 @@
 # Initiative for Home Assistant
 
-A custom Home Assistant integration (domain `initiative`), installed through HACS, that
+A custom Home Assistant integration (domain `initiative`), installed from the Home Assistant Marketplace (formerly HACS), that
 talks to an [Initiative](https://github.com/beyonders-studio/initiative) server over its
 REST API with a user's API key. Calendars become calendar entities, projects become to-do
 lists, and Initiative's webhooks push changes in.
@@ -13,7 +13,9 @@ uv venv --python 3.14 .venv && uv pip install --python .venv -r requirements_tes
 .venv/bin/ruff check . && .venv/bin/ruff format --check .
 ```
 
-CI runs the same three (`tests.yml`) plus hassfest and HACS validation (`validate.yml`).
+CI runs the same three (`tests.yml`) plus hassfest and the Marketplace's validation, `hacs/action` (`validate.yml`).
+The organization only runs allowed actions, pinned by commit: keep the SHA and a
+version comment when bumping one.
 Run everything from the repo root: inside `custom_components/initiative`, `calendar.py`
 shadows the standard library's `calendar`.
 
@@ -36,7 +38,7 @@ shadows the standard library's `calendar`.
 
 ## Rules
 
-- **Minimum Home Assistant is 2026.9** (`hacs.json`). It replaced voluptuous with
+- **Minimum Home Assistant is 2026.9** (`hacs.json`, which the Marketplace still reads). It replaced voluptuous with
   `probatio`; schemas import `try: import probatio as vol / except ImportError: import
   voluptuous as vol`.
 - **Words live in `strings.json`**, copied to `translations/en.json`. Exceptions use
@@ -85,8 +87,10 @@ flows) rather than calling entity methods. Pass a `Context(user_id=…)` to act 
 ## Releasing
 
 1. Bump `version` in `manifest.json` and `pyproject.toml` together (a test checks).
-2. Commit, tag `vX.Y.Z`, push, and publish a GitHub release for the tag: HACS installs
-   releases.
+2. Commit, tag `vX.Y.Z`, push, and publish a GitHub release for the tag: the Marketplace
+   installs releases.
+3. Getting listed in the Marketplace's catalog is a pull request to `hacs/default`, once
+   hassfest and `hacs/action` pass with no ignored checks.
 
 Commit messages are imperative, first line at most 50 characters, and never mention coding
 agents.

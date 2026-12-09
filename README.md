@@ -18,11 +18,14 @@ Assist works with the calendars and lists too: *"Add descale the kettle to Chore
 
 ## Install
 
-1. In HACS, open the menu › **Custom repositories**, add `https://github.com/beyonders-studio/home-assistant-initiative` as an **Integration**, and download **Initiative**.
-2. Restart Home Assistant.
-3. **Settings › Devices & services › Add integration › Initiative.**
+Initiative installs from the Home Assistant Marketplace, as a repository added from its link:
 
-Needs Home Assistant 2026.9 or later.
+1. Go to **Settings › Marketplace** and select **Add from link**.
+2. Enter `beyonders-studio/home-assistant-initiative` and select **Add**. The Marketplace asks you to connect GitHub the first time.
+3. Open **Initiative** and install it, then restart Home Assistant.
+4. **Settings › Devices & services › Add integration › Initiative.**
+
+Needs Home Assistant 2026.9 or later. Before 2026.11, the Marketplace was HACS: add the same repository under HACS's **Custom repositories** as an **Integration**.
 
 ## Set up
 
