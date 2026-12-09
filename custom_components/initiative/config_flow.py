@@ -221,6 +221,7 @@ class InitiativeConfigFlow(ConfigFlow, domain=DOMAIN):
                 ),
                 user_input or {CONF_URL: DEFAULT_URL},
             ),
+            description_placeholders={"cloud_url": DEFAULT_URL},
             errors=errors,
         )
 

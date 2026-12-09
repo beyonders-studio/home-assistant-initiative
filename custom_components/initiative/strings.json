@@ -9,7 +9,7 @@
           "api_key": "API key"
         },
         "data_description": {
-          "url": "Keep https://initiativetasks.com for Initiative's cloud, or enter the address of your own server.",
+          "url": "Keep {cloud_url} for Initiative's cloud, or enter the address of your own server.",
           "api_key": "Starts with ppk_."
         }
       },
