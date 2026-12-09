@@ -1,4 +1,4 @@
-"""The Initiative integration: calendars, projects and activity from Initiative."""
+"""The Initiative integration: calendars, projects, counters and activity from Initiative."""
 
 from __future__ import annotations
 
@@ -17,11 +17,12 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
 from .api import InitiativeAuthError, InitiativeClient, InitiativeError
-from .const import CONF_PEOPLE, CONF_USER_ID, CONF_USERNAME, DOMAIN
+from .const import CONF_COUNTER_GROUPS, CONF_PEOPLE, CONF_USER_ID, CONF_USERNAME, DOMAIN
 from .coordinator import InitiativeCoordinator, PersonCoordinator, person_issue_id
 from .entity import (
     account_device,
     community_identifier,
+    counter_group_identifier,
     entry_uid,
     person_identifier,
     selected_communities,
@@ -33,6 +34,7 @@ from .services import async_setup_services
 PLATFORMS: list[Platform] = [
     Platform.CALENDAR,
     Platform.EVENT,
+    Platform.NUMBER,
     Platform.SENSOR,
     Platform.TODO,
 ]
@@ -153,11 +155,15 @@ async def _async_people(hass: HomeAssistant, entry: InitiativeConfigEntry) -> di
 
 def _kept_identifiers(entry: InitiativeConfigEntry) -> set[str]:
     """The device identifiers of what the entry syncs now: the account, its
-    communities and its linked people.
+    communities, its counter groups and its linked people.
     """
     return {
         entry_uid(entry),
         *(community_identifier(entry, cid) for cid in selected_communities(entry)),
+        *(
+            counter_group_identifier(entry, key)
+            for key in entry.options.get(CONF_COUNTER_GROUPS, [])
+        ),
         *(person_identifier(entry, ha_user_id) for ha_user_id in entry.data.get(CONF_PEOPLE, {})),
     }
 
@@ -173,8 +179,8 @@ async def async_remove_config_entry_device(
 
 
 def _remove_stale_devices(hass: HomeAssistant, entry: InitiativeConfigEntry) -> None:
-    """Remove the devices of communities nothing is synced from any more, and
-    of people no longer linked.
+    """Remove the devices of communities nothing is synced from any more, of
+    counter groups no longer synced, and of people no longer linked.
     """
     kept = _kept_identifiers(entry)
     registry = dr.async_get(hass)

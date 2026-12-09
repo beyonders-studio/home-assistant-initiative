@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -24,8 +25,10 @@ from .api import (
 from .const import (
     COMPLETED_VISIBLE_FOR,
     CONF_CALENDARS,
+    CONF_COUNTER_GROUPS,
     CONF_PROJECTS,
     CONF_SCAN_INTERVAL,
+    COUNTER_GROUP_KEY,
     DEFAULT_SCAN_MINUTES,
     DOMAIN,
     EVENT_LOOKAHEAD,
@@ -75,6 +78,49 @@ class Calendar:
     events: list[dict[str, Any]] = field(default_factory=list)
 
 
+@dataclass(slots=True, frozen=True)
+class CounterKinds:
+    """Where a community keeps its counters: the Counters plug-in's kinds
+    there, and its counters' counter field with that field's bounds.
+    """
+
+    #: The counter groups' kind, ``counter_group.<install id>``.
+    group: str
+    #: The counters' kind, the item under a group.
+    item: str
+    #: The key of a counter's counter field.
+    field: str
+    #: Its bounds, step and start: each a number, or the key of a number
+    #: field of the same counter.
+    bounds: dict[str, Any]
+
+
+@dataclass(slots=True)
+class Counter:
+    """One counter in a counter group."""
+
+    id: int
+    name: str
+    value: float | None
+    minimum: float | None
+    maximum: float | None
+    step: float
+    initial: float
+
+
+@dataclass(slots=True)
+class CounterGroup:
+    """A synced counter group and its counters, in their order."""
+
+    key: str
+    community_id: int
+    id: int
+    name: str
+    initiative_id: int | None
+    kinds: CounterKinds
+    counters: dict[int, Counter] = field(default_factory=dict)
+
+
 @dataclass(slots=True)
 class Overview:
     """Counts across every community the account belongs to."""
@@ -93,6 +139,7 @@ class InitiativeData:
     projects: dict[str, Project]
     calendars: dict[str, Calendar]
     overview: Overview
+    counter_groups: dict[str, CounterGroup] = field(default_factory=dict)
 
 
 def open_conditions() -> list[dict[str, Any]]:
@@ -128,6 +175,66 @@ async def read_overview(client: InitiativeClient) -> Overview:
     )
 
 
+def counter_group_kind(kinds: Iterable[str]) -> str | None:
+    """The Counters plug-in's tool among a community's tool kinds, if it is
+    installed there.
+    """
+    return next((k for k in kinds if k.partition(".")[0] == COUNTER_GROUP_KEY), None)
+
+
+async def find_counter_kinds(client: InitiativeClient, community_id: int) -> CounterKinds | None:
+    """Where a community keeps its counters, or None without the Counters
+    plug-in.
+    """
+    group = counter_group_kind(await client.tool_counts(community_id))
+    if group is None:
+        return None
+    tool = await client.plugin_tool(community_id, group)
+    for item in tool.get("items") or []:
+        if item.get("parent") != group:
+            continue
+        for declared in item.get("fields") or []:
+            if declared.get("kind") == "counter":
+                return CounterKinds(
+                    group=group,
+                    item=item["kind"],
+                    field=declared["key"],
+                    bounds=dict(declared.get("counter") or {}),
+                )
+    return None
+
+
+def _number(value: Any) -> float | None:
+    """A number as Initiative sends it, whole numbers as ints."""
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except TypeError, ValueError:
+        return None
+    return int(number) if number.is_integer() else number
+
+
+def counter_of(row: dict[str, Any], kinds: CounterKinds) -> Counter:
+    """A counter row as a :class:`Counter`, its bounds read from its fields."""
+    fields = row.get("fields") or {}
+
+    def bound(name: str) -> float | None:
+        declared = kinds.bounds.get(name)
+        return _number(fields.get(declared) if isinstance(declared, str) else declared)
+
+    step = bound("step")
+    return Counter(
+        id=int(row["id"]),
+        name=row.get("name") or "",
+        value=_number(fields.get(kinds.field)),
+        minimum=bound("min"),
+        maximum=bound("max"),
+        step=step if step is not None and step > 0 else 1,
+        initial=bound("initial") or 0,
+    )
+
+
 def person_issue_id(entry_id: str, ha_user_id: str) -> str:
     """The repair issue raised when a linked person's key stops working."""
     return f"person_auth_{entry_id}_{ha_user_id}"
@@ -156,6 +263,8 @@ class InitiativeCoordinator(DataUpdateCoordinator[InitiativeData]):
         )
         self.client = client
         self.user = user
+        #: Where each community keeps its counters, once found.
+        self._counter_kinds: dict[int, CounterKinds] = {}
 
     @property
     def user_id(self) -> int:
@@ -192,13 +301,17 @@ class InitiativeCoordinator(DataUpdateCoordinator[InitiativeData]):
         now = dt_util.utcnow()
         projects_wanted = self._selected(CONF_PROJECTS)
         calendars_wanted = self._selected(CONF_CALENDARS)
+        groups_wanted = self._selected(CONF_COUNTER_GROUPS)
 
         reachable = {int(c["id"]): c for c in await self.client.communities()}
         communities: dict[int, Community] = {}
         projects: dict[str, Project] = {}
         calendars: dict[str, Calendar] = {}
+        counter_groups: dict[str, CounterGroup] = {}
 
-        for community_id in sorted(set(projects_wanted) | set(calendars_wanted)):
+        for community_id in sorted(
+            set(projects_wanted) | set(calendars_wanted) | set(groups_wanted)
+        ):
             community = reachable.get(community_id)
             if community is None:
                 LOGGER.warning("Community %s is no longer reachable", community_id)
@@ -209,6 +322,8 @@ class InitiativeCoordinator(DataUpdateCoordinator[InitiativeData]):
                     projects.update(await self._read_projects(community_id, wanted, now))
                 if wanted := calendars_wanted.get(community_id):
                     calendars.update(await self._read_calendars(community_id, wanted, now))
+                if wanted := groups_wanted.get(community_id):
+                    counter_groups.update(await self._read_counter_groups(community_id, wanted))
             except (InitiativeForbiddenError, InitiativeNotFoundError) as err:
                 LOGGER.warning("Community %s refused the key: %s", community_id, err)
 
@@ -217,6 +332,7 @@ class InitiativeCoordinator(DataUpdateCoordinator[InitiativeData]):
             projects=projects,
             calendars=calendars,
             overview=await read_overview(self.client),
+            counter_groups=counter_groups,
         )
 
     async def _read_projects(
@@ -294,6 +410,53 @@ class InitiativeCoordinator(DataUpdateCoordinator[InitiativeData]):
             if (calendar := by_id.get(event["calendar_id"])) is not None:
                 calendar.events.append(event)
         return found
+
+    async def _read_counter_groups(
+        self, community_id: int, wanted: set[int]
+    ) -> dict[str, CounterGroup]:
+        """The wanted counter groups and their counters: two requests each,
+        and two more the first time, to find where the community keeps them.
+        """
+        kinds = self._counter_kinds.get(community_id)
+        if kinds is None:
+            kinds = await find_counter_kinds(self.client, community_id)
+            if kinds is None:
+                LOGGER.warning("Community %s does not have the Counters plug-in", community_id)
+                return {}
+            self._counter_kinds[community_id] = kinds
+        found: dict[str, CounterGroup] = {}
+        for group_id in sorted(wanted):
+            try:
+                raw = await self.client.plugin_tool_row(community_id, kinds.group, group_id)
+                rows = await self.client.plugin_tool_rows(
+                    community_id, kinds.item, parent_id=group_id
+                )
+            except InitiativeNotFoundError:
+                # Deleted, or the plug-in was installed again under a new kind.
+                LOGGER.warning("Counter group %s in community %s is gone", group_id, community_id)
+                self._counter_kinds.pop(community_id, None)
+                continue
+            key = item_key(community_id, group_id)
+            found[key] = CounterGroup(
+                key=key,
+                community_id=community_id,
+                id=group_id,
+                name=raw["name"],
+                initiative_id=raw.get("initiative_id"),
+                kinds=kinds,
+                counters={int(row["id"]): counter_of(row, kinds) for row in rows},
+            )
+        return found
+
+    @callback
+    def async_set_counter(self, group_key: str, row: dict[str, Any]) -> None:
+        """Keep a counter as a write answered it, without reading again."""
+        if (group := self.data.counter_groups.get(group_key)) is None:
+            return
+        counter = counter_of(row, group.kinds)
+        if counter.id in group.counters:
+            group.counters[counter.id] = counter
+            self.async_update_listeners()
 
 
 class PersonCoordinator(DataUpdateCoordinator[Overview]):

@@ -3,7 +3,8 @@
 A custom Home Assistant integration (domain `initiative`), installed from the Home Assistant Marketplace (formerly HACS), that
 talks to an [Initiative](https://github.com/beyonders-studio/initiative) server over its
 REST API with a user's API key. Calendars become calendar entities, projects become to-do
-lists, and Initiative's webhooks push changes in.
+lists, counter groups become devices of number entities, and Initiative's webhooks push
+changes in.
 
 ## Commands
 
@@ -24,11 +25,11 @@ shadows the standard library's `calendar`.
 | File | Holds |
 |---|---|
 | `api.py` | `InitiativeClient`: every request, paging (`page`/`page_size` → `{items, has_next}`), and status codes mapped to `InitiativeError` subclasses. No Home Assistant imports. |
-| `coordinator.py` | `InitiativeCoordinator` reads the synced projects, calendars and the overview counts; `PersonCoordinator` reads one linked person's counts. |
+| `coordinator.py` | `InitiativeCoordinator` reads the synced projects, calendars, counter groups and the overview counts; `PersonCoordinator` reads one linked person's counts. |
 | `people.py` | Linked people, and `acting_ha_user`, which reads who is running the current action from the entity's context. |
 | `entity.py` | Unique-id and device helpers, and `InitiativeEntity.acting()` / `.owner()`: the client and user a change is made as. |
 | `convert.py` | Initiative ↔ Home Assistant shapes: events, all-day bounds, repeat rules, due dates, to-do items. |
-| `todo.py`, `calendar.py`, `sensor.py`, `event.py` | The platforms. The task actions are methods on the to-do entity. |
+| `todo.py`, `calendar.py`, `number.py`, `sensor.py`, `event.py` | The platforms. The task actions are methods on the to-do entity, the counter actions on the number entity. |
 | `push.py` | The webhook: subscriptions on Initiative, signature checks, de-duplication, the bus event and the Activity entities. |
 | `services.py` / `services.yaml` | The `initiative.*` actions, registered once in `async_setup` against the to-do entity domain. |
 | `config_flow.py` | Setup (URL, key, communities, what to sync), reauth, reconfigure, and the options menu (settings, people). |
@@ -56,7 +57,8 @@ shadows the standard library's `calendar`.
 - **Never truncate a description.** Task lists only carry a plain-text excerpt; an edit is
   refused when the full description holds more.
 - **Mind the rate limit**: 100 requests a minute per address. A refresh reads a few
-  requests per community plus three or four per linked person.
+  requests per community, two per synced counter group, plus three or four per linked
+  person. Counter writes keep the row the write answers with instead of reading again.
 - **Unique ids start with `entry_uid(entry)`**, the entry's `"{url}#{user_id}"`, so two
   accounts never collide. Devices: the account, one per community, one per linked person;
   `_remove_stale_devices` removes what is no longer synced.
@@ -74,6 +76,12 @@ shadows the standard library's `calendar`.
   midnight to 23:59:59 UTC of their last day.
 - Webhook deliveries are signed: `X-Initiative-Signature: sha256=HMAC(secret, "<ts>.<body>")`,
   at most 300 s old, and name what changed rather than carrying the new values.
+- Counters are a tool plug-in, not a built-in tool. Its routes are the generic
+  `/c/{id}/plugin-tools/{kind}/…`, and its kinds differ per install
+  (`counter_group.<uid>`, with `counter.<uid>` items under it): find them from
+  `/tools/counts/by-initiative` and `GET /plugin-tools/{kind}`, never hard-code them.
+  `POST …/{row_id}/step` moves a counter atomically within its bounds. Webhook events
+  name the kinds (`counter.<uid>.updated`).
 - The API's source and OpenAPI spec are in the Initiative repo (`backend/app/api`).
 
 ## Tests

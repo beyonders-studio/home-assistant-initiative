@@ -10,7 +10,7 @@ from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .api import normalize_url
-from .const import CONF_CALENDARS, CONF_PROJECTS, DOMAIN, parse_item_key
+from .const import CONF_CALENDARS, CONF_COUNTER_GROUPS, CONF_PROJECTS, DOMAIN, parse_item_key
 from .coordinator import InitiativeCoordinator
 from .people import Actor, Person, acting_ha_user
 
@@ -26,10 +26,10 @@ def entry_uid(entry: InitiativeConfigEntry) -> str:
 
 
 def selected_communities(entry: InitiativeConfigEntry) -> set[int]:
-    """The communities the entry syncs a calendar or project from."""
+    """The communities the entry syncs a calendar, project or counter group from."""
     return {
         parse_item_key(key)[0]
-        for option in (CONF_CALENDARS, CONF_PROJECTS)
+        for option in (CONF_CALENDARS, CONF_PROJECTS, CONF_COUNTER_GROUPS)
         for key in entry.options.get(option, [])
     }
 
@@ -57,6 +57,26 @@ def community_device(entry: InitiativeConfigEntry, community_id: int, name: str)
         name=name,
         manufacturer="Initiative",
         model="Community",
+        entry_type=DeviceEntryType.SERVICE,
+        via_device_id=entry.runtime_data.account_device_id,
+        configuration_url=f"{normalize_url(entry.data[CONF_URL])}/c/{community_id}",
+    )
+
+
+def counter_group_identifier(entry: InitiativeConfigEntry, key: str) -> str:
+    """The device identifier of a counter group, by its option key."""
+    community_id, group_id = parse_item_key(key)
+    return f"{entry_uid(entry)}_counter_group_{community_id}_{group_id}"
+
+
+def counter_group_device(entry: InitiativeConfigEntry, key: str, name: str) -> DeviceInfo:
+    """The device a counter group's counters belong to."""
+    community_id, _ = parse_item_key(key)
+    return DeviceInfo(
+        identifiers={(DOMAIN, counter_group_identifier(entry, key))},
+        name=name,
+        manufacturer="Initiative",
+        model="Counter group",
         entry_type=DeviceEntryType.SERVICE,
         via_device_id=entry.runtime_data.account_device_id,
         configuration_url=f"{normalize_url(entry.data[CONF_URL])}/c/{community_id}",

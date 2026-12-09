@@ -49,6 +49,12 @@
     },
     "add_comment": {
       "service": "mdi:comment-plus-outline"
+    },
+    "increment_counter": {
+      "service": "mdi:plus-circle-outline"
+    },
+    "decrement_counter": {
+      "service": "mdi:minus-circle-outline"
     }
   }
 }

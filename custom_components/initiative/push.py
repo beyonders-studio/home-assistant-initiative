@@ -6,7 +6,12 @@ integration keeps polling and raises a repair issue saying why.
 
 A subscription covering a whole community needs the community's Webhooks admin
 job; without it the integration subscribes once per initiative the synced
-projects and calendars belong to, which any member of that initiative may do.
+projects, calendars and counter groups belong to, which any member of that
+initiative may do.
+
+A community whose counter groups are synced is also subscribed to the Counters
+plug-in's changes, named by its kinds there; a subscription is made again when
+the changes it should name differ from those it was made with.
 """
 
 from __future__ import annotations
@@ -226,10 +231,31 @@ class PushManager:
     def _wanted_initiatives(self, community_id: int) -> set[int]:
         data = self.coordinator.data
         found: set[int] = set()
-        for item in (*data.projects.values(), *data.calendars.values()):
+        synced = (*data.projects.values(), *data.calendars.values(), *data.counter_groups.values())
+        for item in synced:
             if item.community_id == community_id and item.initiative_id is not None:
                 found.add(item.initiative_id)
         return found
+
+    def _event_types(self, community_id: int) -> list[str]:
+        """The changes to subscribe to in a community: the built-in ones, and
+        its counters' when a counter group of it is synced.
+        """
+        types = list(WEBHOOK_EVENT_TYPES)
+        for group in self.coordinator.data.counter_groups.values():
+            if group.community_id == community_id:
+                kinds = group.kinds
+                types.extend(
+                    [
+                        f"{kinds.group}.updated",
+                        f"{kinds.group}.deleted",
+                        f"{kinds.item}.created",
+                        f"{kinds.item}.updated",
+                        f"{kinds.item}.deleted",
+                    ]
+                )
+                break
+        return types
 
     async def _async_sync_subscriptions(self, target_url: str) -> None:
         wanted_communities = set(self.coordinator.data.communities)
@@ -251,6 +277,8 @@ class PushManager:
                 community_id in wanted_communities
                 and subscription["target_url"] == target_url
                 and subscription["id"] in live_ids.get(community_id, set())
+                and sorted(subscription.get("event_types", WEBHOOK_EVENT_TYPES))
+                == sorted(self._event_types(community_id))
                 and (
                     subscription["initiative_id"] is None
                     or subscription["initiative_id"] in self._wanted_initiatives(community_id)
@@ -281,9 +309,10 @@ class PushManager:
     async def _async_subscribe(
         self, community_id: int, target_url: str, initiative_id: int | None
     ) -> dict[str, Any] | None:
+        event_types = self._event_types(community_id)
         try:
             created = await self.client.create_webhook_subscription(
-                community_id, target_url, WEBHOOK_EVENT_TYPES, initiative_id
+                community_id, target_url, event_types, initiative_id
             )
         except InitiativeForbiddenError:
             LOGGER.debug(
@@ -298,6 +327,7 @@ class PushManager:
             "id": int(created["id"]),
             "secret": created["hmac_secret"],
             "target_url": target_url,
+            "event_types": event_types,
         }
 
     # --------------------------------------------------------------- delivery

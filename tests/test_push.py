@@ -20,6 +20,7 @@ from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 
 from custom_components.initiative.api import InitiativeForbiddenError
 from custom_components.initiative.const import (
+    CONF_COUNTER_GROUPS,
     CONF_PUSH,
     CONF_SUBSCRIPTIONS,
     CONF_WEBHOOK_ID,
@@ -104,10 +105,17 @@ async def test_subscribes_community_wide(
     webhook_id = push_entry.data[CONF_WEBHOOK_ID]
     assert community == 1
     assert url == f"https://ha.example.net/api/webhook/{webhook_id}"
-    assert event_types == WEBHOOK_EVENT_TYPES
+    assert event_types == list(WEBHOOK_EVENT_TYPES)
     assert initiative is None
     assert push_entry.data[CONF_SUBSCRIPTIONS] == [
-        {"community_id": 1, "initiative_id": None, "id": 5, "secret": SECRET, "target_url": url}
+        {
+            "community_id": 1,
+            "initiative_id": None,
+            "id": 5,
+            "secret": SECRET,
+            "target_url": url,
+            "event_types": list(WEBHOOK_EVENT_TYPES),
+        }
     ]
     assert push_entry.runtime_data.push.status == "active"
     assert hass.states.get("event.home_activity") is not None
@@ -244,3 +252,32 @@ async def test_delivery_refused(
     assert response.status == 401
     await hass.async_block_till_done()
     assert not bus_events
+
+
+async def test_subscribes_to_counters(
+    hass: HomeAssistant, mock_client: AsyncMock, push_entry: MockConfigEntry
+) -> None:
+    """A community with a synced counter group is subscribed to its counters
+    too, and a subscription made without them is made again.
+    """
+    await setup_integration(hass, push_entry)
+    assert await hass.config_entries.async_unload(push_entry.entry_id)
+    mock_client.webhook_subscriptions.return_value = [{"id": 5}]
+    mock_client.create_webhook_subscription.reset_mock()
+    hass.config_entries.async_update_entry(
+        push_entry, options={**push_entry.options, CONF_COUNTER_GROUPS: ["1:30"]}
+    )
+    assert await hass.config_entries.async_setup(push_entry.entry_id)
+    await hass.async_block_till_done()
+
+    mock_client.delete_webhook_subscription.assert_awaited_once_with(1, 5)
+    event_types = mock_client.create_webhook_subscription.await_args.args[2]
+    assert event_types == [
+        *WEBHOOK_EVENT_TYPES,
+        "counter_group.k1.updated",
+        "counter_group.k1.deleted",
+        "counter.k1.created",
+        "counter.k1.updated",
+        "counter.k1.deleted",
+    ]
+    assert push_entry.data[CONF_SUBSCRIPTIONS][0]["event_types"] == event_types

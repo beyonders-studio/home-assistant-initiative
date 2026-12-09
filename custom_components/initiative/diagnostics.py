@@ -64,6 +64,14 @@ async def async_get_config_entry_diagnostics(
             }
             for key, calendar in data.calendars.items()
         },
+        "counter_groups": {
+            key: {
+                "initiative_id": group.initiative_id,
+                "kinds": [group.kinds.group, group.kinds.item],
+                "counters": len(group.counters),
+            }
+            for key, group in data.counter_groups.items()
+        },
         "overview": {
             "open_tasks": data.overview.open_tasks,
             "overdue_tasks": data.overview.overdue_tasks,

@@ -127,6 +127,66 @@ EVENTS = [
 ]
 
 
+GROUP_KIND = "counter_group.k1"
+COUNTER_KIND = "counter.k1"
+#: The Counters plug-in's tool as a community declares it.
+COUNTER_TOOL = {
+    "kind": GROUP_KIND,
+    "key": "counter_group",
+    "fields": [{"key": "description", "kind": "text"}],
+    "items": [
+        {
+            "kind": COUNTER_KIND,
+            "key": "counter",
+            "parent": GROUP_KIND,
+            "fields": [
+                {
+                    "key": "count",
+                    "kind": "counter",
+                    "counter": {
+                        "min": "min",
+                        "max": "max",
+                        "step": "step",
+                        "initial": "initial_count",
+                    },
+                },
+                {"key": "min", "kind": "number"},
+                {"key": "max", "kind": "number"},
+                {"key": "step", "kind": "number"},
+                {"key": "initial_count", "kind": "number"},
+            ],
+        }
+    ],
+    "actions": [],
+}
+COUNTER_GROUP = {"kind": GROUP_KIND, "id": 30, "name": "Scores", "initiative_id": 3, "fields": {}}
+
+
+def counter(counter_id: int, name: str, count: float, **fields: Any) -> dict[str, Any]:
+    """A counter as the plug-in tool routes answer it."""
+    return {
+        "kind": COUNTER_KIND,
+        "id": counter_id,
+        "parent_id": 30,
+        "initiative_id": 3,
+        "name": name,
+        "fields": {
+            "count": count,
+            "min": None,
+            "max": None,
+            "step": 1,
+            "initial_count": 0,
+            **fields,
+        },
+    }
+
+
+COUNTERS = [
+    counter(31, "Laps", 4, min=0, max=10),
+    counter(32, "Raised", 120.5, step=0.5, initial_count=100),
+]
+
+
 def options(**overrides: Any) -> dict[str, Any]:
     """An entry's options, syncing the project and calendar."""
     return {
@@ -183,6 +243,12 @@ def mock_client() -> Generator[AsyncMock]:
         client.unread_notification_count.return_value = 3
         client.webhook_subscriptions.return_value = []
         client.create_task.return_value = {"id": 99, "title": "New"}
+        client.tool_counts.return_value = {"projects": {3: 1}, GROUP_KIND: {3: 1}}
+        client.plugin_tool.return_value = COUNTER_TOOL
+        client.plugin_tool_row.return_value = COUNTER_GROUP
+        client.plugin_tool_rows.side_effect = lambda community_id, kind, **where: (
+            copy.deepcopy(COUNTERS) if kind == COUNTER_KIND else [COUNTER_GROUP]
+        )
         yield client
 
 

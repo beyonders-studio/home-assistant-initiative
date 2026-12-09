@@ -15,23 +15,25 @@
       },
       "communities": {
         "title": "Choose communities",
-        "description": "Pick the communities whose calendars and projects you want in Home Assistant.",
+        "description": "Pick the communities whose calendars, projects and counters you want in Home Assistant.",
         "data": {
           "communities": "Communities"
         }
       },
       "sync": {
         "title": "Choose what to sync",
-        "description": "Each calendar becomes a calendar entity and each project a to-do list. You can change this later under Configure.",
+        "description": "Each calendar becomes a calendar entity and each project a to-do list. Each counter group becomes a device with a number for each of its counters. You can change this later under Configure.",
         "data": {
           "calendars": "Calendars",
           "projects": "Projects",
+          "counter_groups": "Counter groups",
           "my_tasks_calendar": "Add a calendar of my tasks",
           "push_updates": "Push updates"
         },
         "data_description": {
           "my_tasks_calendar": "Shows the tasks assigned to you, and to each person linked under Configure › People, on the day they are due.",
-          "push_updates": "Initiative tells Home Assistant the moment something changes, and automations can react to it. Needs Home Assistant Cloud or an external https address."
+          "push_updates": "Initiative tells Home Assistant the moment something changes, and automations can react to it. Needs Home Assistant Cloud or an external https address.",
+          "counter_groups": "Only communities with the Counters plug-in have any."
         }
       },
       "reauth_confirm": {
@@ -105,7 +107,11 @@
         "title": "Choose what to sync",
         "data": {
           "calendars": "Calendars",
-          "projects": "Projects"
+          "projects": "Projects",
+          "counter_groups": "Counter groups"
+        },
+        "data_description": {
+          "counter_groups": "Only communities with the Counters plug-in have any."
         }
       }
     },
@@ -344,6 +350,26 @@
         "comment": {
           "name": "Comment",
           "description": "What to say, in Markdown."
+        }
+      }
+    },
+    "increment_counter": {
+      "name": "Increment counter",
+      "description": "Counts an Initiative counter up, by its step or by an amount. It stops at the counter's max.",
+      "fields": {
+        "amount": {
+          "name": "Amount",
+          "description": "How far to count up. The counter's own step when left out."
+        }
+      }
+    },
+    "decrement_counter": {
+      "name": "Decrement counter",
+      "description": "Counts an Initiative counter down, by its step or by an amount. It stops at the counter's min.",
+      "fields": {
+        "amount": {
+          "name": "Amount",
+          "description": "How far to count down. The counter's own step when left out."
         }
       }
     }

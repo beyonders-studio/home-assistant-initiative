@@ -253,6 +253,77 @@ class InitiativeClient:
         body = await self.request("GET", "/me/calendar-entries", params=params)
         return [*body.get("tasks", []), *body.get("task_occurrences", [])]
 
+    async def tool_counts(self, community_id: int) -> dict[str, dict[int, int]]:
+        """Every tool in a community by kind, the built-in ones and each
+        installed tool plug-in's (``counter_group.<install id>``), with how
+        many live rows of it each initiative holds.
+        """
+        body = await self.request("GET", f"/c/{community_id}/tools/counts/by-initiative")
+        return {
+            kind: {int(initiative_id): int(count) for initiative_id, count in counts.items()}
+            for kind, counts in ((body or {}).get("counts") or {}).items()
+        }
+
+    # --------------------------------------------------------- plug-in tools
+
+    async def plugin_tool(self, community_id: int, kind: str) -> dict[str, Any]:
+        """A tool plug-in's tool as it declares it: its fields and its items'."""
+        return await self.request("GET", f"/c/{community_id}/plugin-tools/{kind}")
+
+    async def plugin_tool_rows(
+        self,
+        community_id: int,
+        kind: str,
+        *,
+        initiative_id: int | None = None,
+        parent_id: int | None = None,
+    ) -> list[dict[str, Any]]:
+        """A tool's rows in an initiative, or an item's under the row
+        ``parent_id`` names, in their own order.
+        """
+        params: dict[str, Any] = {}
+        if initiative_id is not None:
+            params["initiative_id"] = initiative_id
+        if parent_id is not None:
+            params["parent_id"] = parent_id
+        return await self._paged(f"/c/{community_id}/plugin-tools/{kind}/", params)
+
+    async def plugin_tool_row(self, community_id: int, kind: str, row_id: int) -> dict[str, Any]:
+        """One row of a tool plug-in's tool or of one of its items."""
+        return await self.request("GET", f"/c/{community_id}/plugin-tools/{kind}/{row_id}")
+
+    async def update_plugin_tool_row(
+        self, community_id: int, kind: str, row_id: int, fields: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Change a row's declared ``fields``; a counter is held to its bounds."""
+        return await self.request(
+            "PATCH",
+            f"/c/{community_id}/plugin-tools/{kind}/{row_id}",
+            payload={"fields": fields},
+        )
+
+    async def step_plugin_tool_row(
+        self,
+        community_id: int,
+        kind: str,
+        row_id: int,
+        field: str,
+        *,
+        by: float | None = None,
+        down: bool = False,
+    ) -> dict[str, Any]:
+        """Move a row's counter ``field`` by ``by``, signed, or by its own step,
+        up or ``down``. Two steps landing together both count.
+        """
+        payload: dict[str, Any] = {"field": field}
+        if by is not None:
+            payload["by"] = by
+        elif down:
+            payload["down"] = True
+        return await self.request(
+            "POST", f"/c/{community_id}/plugin-tools/{kind}/{row_id}/step", payload=payload
+        )
+
     # ---------------------------------------------------------------- tasks
 
     async def read_task(self, community_id: int, task_id: int) -> dict[str, Any]:

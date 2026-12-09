@@ -1,4 +1,4 @@
-"""The integration's actions, each run on a project's to-do list."""
+"""The integration's actions, run on a project's to-do list or a counter."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ try:  # Home Assistant 2026.9 replaced voluptuous with probatio.
 except ImportError:  # pragma: no cover
     import voluptuous as vol  # type: ignore[no-redef]
 
+from homeassistant.components.number import DOMAIN as NUMBER_DOMAIN
 from homeassistant.components.todo import DOMAIN as TODO_DOMAIN
 from homeassistant.core import HomeAssistant, SupportsResponse, callback
 from homeassistant.helpers import config_validation as cv, service
@@ -16,6 +17,8 @@ from .const import DOMAIN, PRIORITIES
 SERVICE_CREATE_TASK = "create_task"
 SERVICE_UPDATE_TASK = "update_task"
 SERVICE_ADD_COMMENT = "add_comment"
+SERVICE_INCREMENT_COUNTER = "increment_counter"
+SERVICE_DECREMENT_COUNTER = "decrement_counter"
 
 _DUE = {
     vol.Exclusive("due_date", "due"): cv.date,
@@ -47,6 +50,10 @@ ADD_COMMENT_SCHEMA = {
     vol.Required("comment"): cv.string,
 }
 
+STEP_COUNTER_SCHEMA = {
+    vol.Optional("amount"): vol.All(vol.Coerce(float), vol.Range(min=0, min_included=False)),
+}
+
 
 @callback
 def async_setup_services(hass: HomeAssistant) -> None:
@@ -75,4 +82,20 @@ def async_setup_services(hass: HomeAssistant) -> None:
         entity_domain=TODO_DOMAIN,
         schema=ADD_COMMENT_SCHEMA,
         func="async_add_comment",
+    )
+    service.async_register_platform_entity_service(
+        hass,
+        DOMAIN,
+        SERVICE_INCREMENT_COUNTER,
+        entity_domain=NUMBER_DOMAIN,
+        schema=STEP_COUNTER_SCHEMA,
+        func="async_increment",
+    )
+    service.async_register_platform_entity_service(
+        hass,
+        DOMAIN,
+        SERVICE_DECREMENT_COUNTER,
+        entity_domain=NUMBER_DOMAIN,
+        schema=STEP_COUNTER_SCHEMA,
+        func="async_decrement",
     )

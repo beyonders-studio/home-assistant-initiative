@@ -99,3 +99,31 @@ add_comment:
       selector:
         text:
           multiline: true
+
+increment_counter:
+  target:
+    entity:
+      integration: initiative
+      domain: number
+  fields:
+    amount:
+      example: 5
+      selector:
+        number:
+          min: 0
+          step: any
+          mode: box
+
+decrement_counter:
+  target:
+    entity:
+      integration: initiative
+      domain: number
+  fields:
+    amount:
+      example: 5
+      selector:
+        number:
+          min: 0
+          step: any
+          mode: box

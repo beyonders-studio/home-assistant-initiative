@@ -20,6 +20,7 @@ from custom_components.initiative.api import (
 from custom_components.initiative.const import (
     CONF_CALENDARS,
     CONF_COMMUNITIES,
+    CONF_COUNTER_GROUPS,
     CONF_MY_TASKS_CALENDAR,
     CONF_PROJECTS,
     CONF_PUSH,
@@ -28,7 +29,7 @@ from custom_components.initiative.const import (
     DOMAIN,
 )
 
-from .conftest import API_KEY, COMMUNITIES, URL, setup_integration
+from .conftest import API_KEY, COMMUNITIES, GROUP_KIND, URL, setup_integration
 
 
 @pytest.fixture(autouse=True)
@@ -61,7 +62,12 @@ async def test_full_flow(hass: HomeAssistant, mock_client: AsyncMock) -> None:
 
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
-        {CONF_CALENDARS: ["1:20"], CONF_PROJECTS: ["1:10"], CONF_PUSH: True},
+        {
+            CONF_CALENDARS: ["1:20"],
+            CONF_PROJECTS: ["1:10"],
+            CONF_COUNTER_GROUPS: ["1:30"],
+            CONF_PUSH: True,
+        },
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "ada @ initiative.example.com"
@@ -70,6 +76,7 @@ async def test_full_flow(hass: HomeAssistant, mock_client: AsyncMock) -> None:
         CONF_COMMUNITIES: [1],
         CONF_CALENDARS: ["1:20"],
         CONF_PROJECTS: ["1:10"],
+        CONF_COUNTER_GROUPS: ["1:30"],
         CONF_MY_TASKS_CALENDAR: True,
         CONF_PUSH: True,
         CONF_SCAN_INTERVAL: 5,
@@ -89,6 +96,23 @@ async def test_one_community_skips_choosing(hass: HomeAssistant, mock_client: As
     schema = result["data_schema"].schema
     projects = next(v for k, v in schema.items() if k == CONF_PROJECTS)
     assert projects.config["options"] == [{"value": "1:10", "label": "House › Chores"}]
+    # A counter group is named by its initiative too, read from the projects.
+    groups = next(v for k, v in schema.items() if k == CONF_COUNTER_GROUPS)
+    assert groups.config["options"] == [{"value": "1:30", "label": "House › Scores"}]
+    mock_client.plugin_tool_rows.assert_awaited_once_with(1, GROUP_KIND, initiative_id=3)
+
+
+async def test_no_counters_plugin(hass: HomeAssistant, mock_client: AsyncMock) -> None:
+    """A community without the Counters plug-in offers no counter groups."""
+    mock_client.communities.return_value = COMMUNITIES[:1]
+    mock_client.tool_counts.return_value = {"projects": {3: 1}}
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_URL: URL, CONF_API_KEY: API_KEY}
+    )
+    groups = next(v for k, v in result["data_schema"].schema.items() if k == CONF_COUNTER_GROUPS)
+    assert groups.config["options"] == []
+    mock_client.plugin_tool_rows.assert_not_awaited()
 
 
 @pytest.mark.parametrize(
@@ -205,11 +229,13 @@ async def test_options_flow(
     )
     assert result["step_id"] == "sync"
     result = await hass.config_entries.options.async_configure(
-        result["flow_id"], {CONF_CALENDARS: [], CONF_PROJECTS: ["1:10", "2:10"]}
+        result["flow_id"],
+        {CONF_CALENDARS: [], CONF_PROJECTS: ["1:10", "2:10"], CONF_COUNTER_GROUPS: ["2:30"]},
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert config_entry.options[CONF_COMMUNITIES] == [1, 2]
     assert config_entry.options[CONF_PROJECTS] == ["1:10", "2:10"]
     assert config_entry.options[CONF_CALENDARS] == []
+    assert config_entry.options[CONF_COUNTER_GROUPS] == ["2:30"]
     assert config_entry.options[CONF_SCAN_INTERVAL] == 10
     assert config_entry.options[CONF_MY_TASKS_CALENDAR] is False

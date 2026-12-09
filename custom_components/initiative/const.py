@@ -24,6 +24,7 @@ CONF_USERNAME: Final = "username"
 CONF_COMMUNITIES: Final = "communities"
 CONF_CALENDARS: Final = "calendars"
 CONF_PROJECTS: Final = "projects"
+CONF_COUNTER_GROUPS: Final = "counter_groups"
 CONF_MY_TASKS_CALENDAR: Final = "my_tasks_calendar"
 CONF_PUSH: Final = "push_updates"
 CONF_SCAN_INTERVAL: Final = "scan_interval"
@@ -47,6 +48,10 @@ OPEN_CATEGORIES: Final = ("backlog", "todo", "in_progress")
 DONE_CATEGORY: Final = "done"
 STATUS_CATEGORIES: Final = (*OPEN_CATEGORIES, DONE_CATEGORY)
 PRIORITIES: Final = ("low", "medium", "high", "urgent")
+
+#: The key of the Counters plug-in's tool. Its kind on a server is
+#: ``counter_group.<install id>``, found by asking which tools a community has.
+COUNTER_GROUP_KEY: Final = "counter_group"
 
 #: Fired on the bus for every change a webhook delivers.
 EVENT_INITIATIVE: Final = "initiative_event"
@@ -90,7 +95,7 @@ SIGNAL_ACTIVITY: Final = f"{DOMAIN}_activity_{{}}"
 
 
 def item_key(community_id: int, item_id: int) -> str:
-    """The option value naming a calendar or project in a community."""
+    """The option value naming a calendar, project or counter group in a community."""
     return f"{community_id}:{item_id}"
 
 

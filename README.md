@@ -1,6 +1,6 @@
 # Initiative for Home Assistant
 
-Bring [Initiative](https://github.com/beyonders-studio/initiative) into Home Assistant: your calendars as calendar entities, your projects as to-do lists, counts of what's on your plate, and automations that react when something changes.
+Bring [Initiative](https://github.com/beyonders-studio/initiative) into Home Assistant: your calendars as calendar entities, your projects as to-do lists, your counters as numbers, counts of what's on your plate, and automations that react when something changes.
 
 ## What you get
 
@@ -8,11 +8,12 @@ Bring [Initiative](https://github.com/beyonders-studio/initiative) into Home Ass
 |---|---|
 | **Calendars** | Each calendar you pick is a calendar entity. Repeating events show every occurrence. Create, edit and delete events from Home Assistant, one occurrence or a whole series. |
 | **Projects** | Each project you pick is a to-do list. Open tasks show in board order, and tasks finished in the last week show as completed. Check a task off to move it to the project's done status. Add, rename, reschedule, reorder and delete tasks too. |
+| **Counters** | Each counter group you pick is a device, with a number entity for each of its counters, and with their min, max and step. Set a count from Home Assistant, or count up and down from automations. Counters added to or deleted from the group in Initiative come and go in Home Assistant too. Needs the community to have the Counters plug-in. |
 | **My tasks** | A calendar of the tasks assigned to you, on the day they're due, across every community. |
 | **Sensors** | My open tasks, my overdue tasks, my tasks due today, and unread notifications. |
 | **People** | Link someone in Home Assistant to their own Initiative account: what they tick off is done as them, and they get their own tasks calendar and counts. |
 | **Activity** | With push updates on, one event entity per community fires when a task is created, completed, assigned to you or deleted, when an event changes, and when someone comments. |
-| **Actions** | `initiative.create_task`, `initiative.update_task` and `initiative.add_comment`, for automations and scripts. |
+| **Actions** | `initiative.create_task`, `initiative.update_task`, `initiative.add_comment`, `initiative.increment_counter` and `initiative.decrement_counter`, for automations and scripts. |
 
 Assist works with the calendars and lists too: *"Add descale the kettle to Chores"*, *"What's on the Family calendar today?"*
 
@@ -31,7 +32,7 @@ Needs Home Assistant 2026.9 or later. Before 2026.11, the Marketplace was HACS: 
 
 1. In Initiative, open **My Settings › Security › API keys** and create a key. A **read-only** key lets you look at calendars and lists but not change them. Limit the key to one community if you only want that one.
 2. In Home Assistant, keep `https://initiativetasks.com` for Initiative's cloud, or enter your own server's address, and paste the key.
-3. Choose the communities, then the calendars and projects to sync.
+3. Choose the communities, then the calendars, projects and counter groups to sync.
 
 You can change what syncs, how often it checks, and push updates later under the integration's **Configure**.
 
@@ -65,7 +66,7 @@ With push on, Initiative tells Home Assistant the moment something changes, and 
 - **Home Assistant Cloud**: a cloudhook is made for you.
 - An **external URL** over `https`, under **Settings › System › Network**.
 
-The integration subscribes to the whole community when you hold its **Webhooks** admin job. Otherwise it subscribes to each initiative your synced projects and calendars belong to. Calendars that belong to the whole community rather than an initiative then still update on the schedule.
+The integration subscribes to the whole community when you hold its **Webhooks** admin job. Otherwise it subscribes to each initiative your synced projects, calendars and counter groups belong to. Calendars that belong to the whole community rather than an initiative then still update on the schedule.
 
 Every change also fires an `initiative_event` on the event bus, with the community, the resource, what changed and its parents, for automations that need more than the Activity entity says.
 
@@ -105,6 +106,25 @@ data:
 
 `create_task` answers with the new task's `task_id` when called with a response variable.
 
+The counter actions target a counter's number entity. They count by the counter's own step, or by `amount`, and stop at its min and max. Two taps landing together both count, which setting the number's value can't promise.
+
+```yaml
+# Every time the front door opens, count one more visitor.
+action: initiative.increment_counter
+target:
+  entity_id: number.open_day_visitors
+```
+
+```yaml
+action: initiative.decrement_counter
+target:
+  entity_id: number.bake_sale_cakes_left
+data:
+  amount: 2
+```
+
+To set an exact count, or reset one, use `number.set_value`. Each counter's `initial_value` attribute is where Initiative's **Reset** sends it.
+
 ## Automation example
 
 ```yaml
@@ -124,7 +144,7 @@ actions:
 
 - **Sign-in is by API key.** Signing in with your Initiative account (OAuth) is planned.
 - **Descriptions.** A to-do item shows a plain-text excerpt of the task's description. Editing a description from Home Assistant is refused when the task's description holds more than the excerpt (formatting, pictures, more text), so nothing is lost. Edit those in Initiative.
-- **Rate limits.** Each check reads a few requests per community. Initiative allows 100 a minute per address by default, which a short interval with many communities can reach.
+- **Rate limits.** Each check reads a few requests per community, and two per synced counter group. Initiative allows 100 a minute per address by default, which a short interval with many communities can reach.
 
 ## Development
 

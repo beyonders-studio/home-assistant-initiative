@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from typing import Any
+from typing import Any, NamedTuple
 from urllib.parse import urlsplit
 
 try:  # Home Assistant 2026.9 replaced voluptuous with probatio.
@@ -46,6 +46,7 @@ from .api import (
 from .const import (
     CONF_CALENDARS,
     CONF_COMMUNITIES,
+    CONF_COUNTER_GROUPS,
     CONF_MY_TASKS_CALENDAR,
     CONF_PEOPLE,
     CONF_PROJECTS,
@@ -62,9 +63,11 @@ from .const import (
     item_key,
     parse_item_key,
 )
-from .coordinator import person_issue_id
+from .coordinator import counter_group_kind, person_issue_id
 
 CONF_PERSON = "person"
+#: The options naming what syncs, in the order :class:`SyncChoices` offers them.
+SYNCED = (CONF_CALENDARS, CONF_PROJECTS, CONF_COUNTER_GROUPS)
 
 URL_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.URL))
 KEY_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
@@ -120,39 +123,81 @@ def _multi(options: list[SelectOptionDict], *, dropdown: bool = False) -> Select
     )
 
 
+class SyncChoices(NamedTuple):
+    """What the chosen communities offer to sync, as options."""
+
+    calendars: list[SelectOptionDict]
+    projects: list[SelectOptionDict]
+    counter_groups: list[SelectOptionDict]
+
+
 async def sync_choices(
     client: InitiativeClient,
     communities: Mapping[int, str],
     chosen: Iterable[int],
-) -> tuple[list[SelectOptionDict], list[SelectOptionDict]]:
-    """The calendars and projects of the chosen communities, as options."""
+) -> SyncChoices:
+    """The calendars, projects and counter groups of the chosen communities."""
     chosen = list(chosen)
     prefix = len(chosen) > 1
     calendars: list[SelectOptionDict] = []
     projects: list[SelectOptionDict] = []
+    groups: list[SelectOptionDict] = []
     for community_id in chosen:
         community = communities.get(community_id, str(community_id))
+        initiatives: dict[int, str] = {}
         for calendar in await client.calendars(community_id):
             label = f"{community} › {calendar['name']}" if prefix else calendar["name"]
             calendars.append(
                 SelectOptionDict(value=item_key(community_id, calendar["id"]), label=label)
             )
         for project in await client.projects(community_id):
-            parts = [
-                community if prefix else None,
-                (project.get("initiative") or {}).get("name"),
-                project["name"],
-            ]
+            initiative = project.get("initiative") or {}
+            if initiative.get("id") is not None and initiative.get("name"):
+                initiatives[int(initiative["id"])] = initiative["name"]
+            parts = [community if prefix else None, initiative.get("name"), project["name"]]
             projects.append(
                 SelectOptionDict(
                     value=item_key(community_id, project["id"]),
                     label=" › ".join(p for p in parts if p),
                 )
             )
-    return (
-        sorted(calendars, key=lambda o: o["label"].casefold()),
-        sorted(projects, key=lambda o: o["label"].casefold()),
-    )
+        for group in await _counter_groups(client, community_id):
+            parts = [
+                community if prefix else None,
+                initiatives.get(group.get("initiative_id")),
+                group["name"],
+            ]
+            groups.append(
+                SelectOptionDict(
+                    value=item_key(community_id, group["id"]),
+                    label=" › ".join(p for p in parts if p),
+                )
+            )
+    return SyncChoices(*(_by_label(found) for found in (calendars, projects, groups)))
+
+
+def _by_label(options: list[SelectOptionDict]) -> list[SelectOptionDict]:
+    return sorted(options, key=lambda o: o["label"].casefold())
+
+
+async def _counter_groups(client: InitiativeClient, community_id: int) -> list[dict[str, Any]]:
+    """A community's counter groups, read only from the initiatives that have
+    one. None where the Counters plug-in is not installed.
+    """
+    try:
+        counts = await client.tool_counts(community_id)
+    except InitiativeForbiddenError, InitiativeNotFoundError:
+        return []
+    kind = counter_group_kind(counts)
+    if kind is None:
+        return []
+    found: list[dict[str, Any]] = []
+    for initiative_id, count in sorted(counts[kind].items()):
+        if count:
+            found.extend(
+                await client.plugin_tool_rows(community_id, kind, initiative_id=initiative_id)
+            )
+    return found
 
 
 def _keep(selected: Iterable[str], communities: Iterable[int]) -> list[str]:
@@ -261,21 +306,29 @@ class InitiativeConfigFlow(ConfigFlow, domain=DOMAIN):
                     CONF_COMMUNITIES: self._chosen,
                     CONF_CALENDARS: user_input.get(CONF_CALENDARS, []),
                     CONF_PROJECTS: user_input.get(CONF_PROJECTS, []),
+                    CONF_COUNTER_GROUPS: user_input.get(CONF_COUNTER_GROUPS, []),
                     CONF_MY_TASKS_CALENDAR: user_input.get(CONF_MY_TASKS_CALENDAR, True),
                     CONF_PUSH: user_input.get(CONF_PUSH, False),
                     CONF_SCAN_INTERVAL: DEFAULT_SCAN_MINUTES,
                 },
             )
         try:
-            calendars, projects = await sync_choices(self._client, self._communities, self._chosen)
+            choices = await sync_choices(self._client, self._communities, self._chosen)
         except InitiativeError:
             return self.async_abort(reason="cannot_connect")
         return self.async_show_form(
             step_id="sync",
             data_schema=vol.Schema(
                 {
-                    vol.Optional(CONF_CALENDARS, default=[]): _multi(calendars, dropdown=True),
-                    vol.Optional(CONF_PROJECTS, default=[]): _multi(projects, dropdown=True),
+                    vol.Optional(CONF_CALENDARS, default=[]): _multi(
+                        choices.calendars, dropdown=True
+                    ),
+                    vol.Optional(CONF_PROJECTS, default=[]): _multi(
+                        choices.projects, dropdown=True
+                    ),
+                    vol.Optional(CONF_COUNTER_GROUPS, default=[]): _multi(
+                        choices.counter_groups, dropdown=True
+                    ),
                     vol.Optional(CONF_MY_TASKS_CALENDAR, default=True): BooleanSelector(),
                     vol.Optional(CONF_PUSH, default=False): BooleanSelector(),
                 }
@@ -509,43 +562,27 @@ class InitiativeOptionsFlow(OptionsFlowWithReload):
         )
 
     async def async_step_sync(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Choose the calendars and projects."""
+        """Choose the calendars, projects and counter groups."""
         chosen = self._options[CONF_COMMUNITIES]
         if user_input is not None:
             return self.async_create_entry(
                 data={
                     **self._options,
-                    CONF_CALENDARS: user_input.get(CONF_CALENDARS, []),
-                    CONF_PROJECTS: user_input.get(CONF_PROJECTS, []),
+                    **{option: user_input.get(option, []) for option in SYNCED},
                 }
             )
         try:
-            calendars, projects = await sync_choices(self._client(), self._communities, chosen)
+            choices = await sync_choices(self._client(), self._communities, chosen)
         except InitiativeError:
             return self.async_abort(reason="cannot_connect")
-        offered_calendars = {o["value"] for o in calendars}
-        offered_projects = {o["value"] for o in projects}
         options = self.config_entry.options
-        return self.async_show_form(
-            step_id="sync",
-            data_schema=vol.Schema(
-                {
-                    vol.Optional(
-                        CONF_CALENDARS,
-                        default=[
-                            k
-                            for k in _keep(options.get(CONF_CALENDARS, []), chosen)
-                            if k in offered_calendars
-                        ],
-                    ): _multi(calendars, dropdown=True),
-                    vol.Optional(
-                        CONF_PROJECTS,
-                        default=[
-                            k
-                            for k in _keep(options.get(CONF_PROJECTS, []), chosen)
-                            if k in offered_projects
-                        ],
-                    ): _multi(projects, dropdown=True),
-                }
-            ),
-        )
+        schema: dict[Any, Any] = {}
+        for option, offered in zip(SYNCED, choices, strict=True):
+            values = {o["value"] for o in offered}
+            schema[
+                vol.Optional(
+                    option,
+                    default=[k for k in _keep(options.get(option, []), chosen) if k in values],
+                )
+            ] = _multi(offered, dropdown=True)
+        return self.async_show_form(step_id="sync", data_schema=vol.Schema(schema))
