@@ -25,6 +25,8 @@ CONF_COMMUNITIES: Final = "communities"
 CONF_CALENDARS: Final = "calendars"
 CONF_PROJECTS: Final = "projects"
 CONF_COUNTER_GROUPS: Final = "counter_groups"
+#: Initiatives whose board the entry posts to, as ``item_key(community, initiative)``.
+CONF_POST_BOARDS: Final = "post_boards"
 CONF_MY_TASKS_CALENDAR: Final = "my_tasks_calendar"
 CONF_PUSH: Final = "push_updates"
 CONF_SCAN_INTERVAL: Final = "scan_interval"
@@ -52,6 +54,10 @@ PRIORITIES: Final = ("low", "medium", "high", "urgent")
 #: The key of the Counters plug-in's tool. Its kind on a server is
 #: ``counter_group.<install id>``, found by asking which tools a community has.
 COUNTER_GROUP_KEY: Final = "counter_group"
+#: The posts tool's kind, as an initiative's ``can.create`` names it.
+POST_KIND: Final = "post"
+#: The most a post's headline may hold.
+MAX_POST_TITLE: Final = 255
 
 #: Fired on the bus for every change a webhook delivers.
 EVENT_INITIATIVE: Final = "initiative_event"
@@ -66,6 +72,9 @@ WEBHOOK_EVENT_TYPES: Final = (
     "calendar_events.deleted",
     "projects.updated",
     "comments.created",
+    "posts.created",
+    # A scheduled post goes up as an update that stamps ``published_at``.
+    "posts.updated",
 )
 
 # Activity event types, what the event entity reports.
@@ -78,6 +87,7 @@ ACTIVITY_EVENT_CREATED: Final = "event_created"
 ACTIVITY_EVENT_UPDATED: Final = "event_updated"
 ACTIVITY_EVENT_DELETED: Final = "event_deleted"
 ACTIVITY_COMMENT_CREATED: Final = "comment_created"
+ACTIVITY_POST_PUBLISHED: Final = "post_published"
 ACTIVITY_TYPES: Final = (
     ACTIVITY_TASK_CREATED,
     ACTIVITY_TASK_UPDATED,
@@ -88,6 +98,7 @@ ACTIVITY_TYPES: Final = (
     ACTIVITY_EVENT_UPDATED,
     ACTIVITY_EVENT_DELETED,
     ACTIVITY_COMMENT_CREATED,
+    ACTIVITY_POST_PUBLISHED,
 )
 
 #: Dispatcher signal an activity is sent on: format with the entry id.
@@ -95,7 +106,9 @@ SIGNAL_ACTIVITY: Final = f"{DOMAIN}_activity_{{}}"
 
 
 def item_key(community_id: int, item_id: int) -> str:
-    """The option value naming a calendar, project or counter group in a community."""
+    """The option value naming a calendar, project, counter group or post board
+    (by its initiative) in a community.
+    """
     return f"{community_id}:{item_id}"
 
 

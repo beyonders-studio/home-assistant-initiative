@@ -15,25 +15,27 @@
       },
       "communities": {
         "title": "Choose communities",
-        "description": "Pick the communities whose calendars, projects and counters you want in Home Assistant.",
+        "description": "Pick the communities whose calendars, projects, counters and boards you want in Home Assistant.",
         "data": {
           "communities": "Communities"
         }
       },
       "sync": {
         "title": "Choose what to sync",
-        "description": "Each calendar becomes a calendar entity and each project a to-do list. Each counter group becomes a device with a number for each of its counters. You can change this later under Configure.",
+        "description": "Each calendar becomes a calendar entity and each project a to-do list. Each counter group becomes a device with a number for each of its counters, and each post board a notify entity that posts what is sent to it. You can change this later under Configure.",
         "data": {
           "calendars": "Calendars",
           "projects": "Projects",
           "counter_groups": "Counter groups",
           "my_tasks_calendar": "Add a calendar of my tasks",
-          "push_updates": "Push updates"
+          "push_updates": "Push updates",
+          "post_boards": "Post boards"
         },
         "data_description": {
           "my_tasks_calendar": "Shows the tasks assigned to you, and to each person linked under Configure › People, on the day they are due.",
           "push_updates": "Initiative tells Home Assistant the moment something changes, and automations can react to it. Needs Home Assistant Cloud or an external https address.",
-          "counter_groups": "Only communities with the Counters plug-in have any."
+          "counter_groups": "Only communities with the Counters plug-in have any.",
+          "post_boards": "The initiatives whose board you can post to."
         }
       },
       "reauth_confirm": {
@@ -108,10 +110,12 @@
         "data": {
           "calendars": "Calendars",
           "projects": "Projects",
-          "counter_groups": "Counter groups"
+          "counter_groups": "Counter groups",
+          "post_boards": "Post boards"
         },
         "data_description": {
-          "counter_groups": "Only communities with the Counters plug-in have any."
+          "counter_groups": "Only communities with the Counters plug-in have any.",
+          "post_boards": "The initiatives whose board you can post to."
         }
       }
     },
@@ -151,10 +155,16 @@
               "event_created": "Event created",
               "event_updated": "Event updated",
               "event_deleted": "Event deleted",
-              "comment_created": "Comment added"
+              "comment_created": "Comment added",
+              "post_published": "Post published"
             }
           }
         }
+      }
+    },
+    "notify": {
+      "board": {
+        "name": "{initiative} board"
       }
     },
     "sensor": {
@@ -240,6 +250,12 @@
     },
     "person_no_access": {
       "message": "{name}'s Initiative account can't change this. They may not be in its initiative, or it was deleted."
+    },
+    "post_empty": {
+      "message": "A post needs a title or a message."
+    },
+    "poll_too_few_options": {
+      "message": "A poll needs at least two choices."
     }
   },
   "issues": {
@@ -370,6 +386,40 @@
         "amount": {
           "name": "Amount",
           "description": "How far to count down. The counter's own step when left out."
+        }
+      }
+    },
+    "create_post": {
+      "name": "Create post",
+      "description": "Posts a notice to an Initiative board, with a poll or a time to go up if you like. To just post a message, send it to the board with notify.send_message.",
+      "fields": {
+        "title": {
+          "name": "Title",
+          "description": "The post's headline. The message's first line when left out."
+        },
+        "message": {
+          "name": "Message",
+          "description": "What the post says, as plain text. Each line becomes a paragraph."
+        },
+        "poll_options": {
+          "name": "Poll choices",
+          "description": "Ask a question: the choices people vote on, at least two."
+        },
+        "poll_question": {
+          "name": "Poll question",
+          "description": "What the poll asks. The post's title stands for it when left out."
+        },
+        "poll_multiple": {
+          "name": "Allow more than one choice",
+          "description": "Let people vote for several choices."
+        },
+        "poll_closes": {
+          "name": "Poll closes",
+          "description": "When voting stops. Open as long as the post stands when left out."
+        },
+        "publish_at": {
+          "name": "Publish at",
+          "description": "When the post goes up. Until then only the people who can edit it see it, and nobody is told. Now when left out."
         }
       }
     }

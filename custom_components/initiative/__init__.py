@@ -1,4 +1,4 @@
-"""The Initiative integration: calendars, projects, counters and activity from Initiative."""
+"""The Initiative integration: calendars, projects, counters, boards and activity."""
 
 from __future__ import annotations
 
@@ -34,6 +34,7 @@ from .services import async_setup_services
 PLATFORMS: list[Platform] = [
     Platform.CALENDAR,
     Platform.EVENT,
+    Platform.NOTIFY,
     Platform.NUMBER,
     Platform.SENSOR,
     Platform.TODO,

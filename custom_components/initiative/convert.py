@@ -18,7 +18,7 @@ from homeassistant.components.todo import TodoItem, TodoItemStatus
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
-from .const import DONE_CATEGORY
+from .const import DONE_CATEGORY, MAX_POST_TITLE
 
 #: The time an all-day event's last day ends at, as Initiative stores it.
 END_OF_DAY = time(23, 59, 59)
@@ -165,3 +165,86 @@ def todo_item(task: dict[str, Any]) -> TodoItem:
         description=task.get("description_excerpt") if task.get("has_description") else None,
         completed=parse_time(task.get("completed_at")) if is_done(task) else None,
     )
+
+
+# ----------------------------------------------------------------- posts
+
+
+def lexical_text(text: str) -> dict[str, Any]:
+    """Plain text as a Lexical editor state, one paragraph per line. Empty
+    text is an empty body.
+    """
+    if not text.strip():
+        return {}
+    paragraphs = [
+        {
+            "type": "paragraph",
+            "version": 1,
+            "format": "",
+            "indent": 0,
+            "direction": "ltr",
+            "children": [
+                {
+                    "type": "text",
+                    "version": 1,
+                    "text": line,
+                    "format": 0,
+                    "style": "",
+                    "mode": "normal",
+                    "detail": 0,
+                }
+            ]
+            if line
+            else [],
+        }
+        for line in text.split("\n")
+    ]
+    return {
+        "root": {
+            "type": "root",
+            "version": 1,
+            "format": "",
+            "indent": 0,
+            "direction": "ltr",
+            "children": paragraphs,
+        }
+    }
+
+
+def post_parts(message: str, title: str | None) -> tuple[str, str]:
+    """A post's headline and body text from a notification.
+
+    Without a title, the message's first line is the headline and the rest the
+    body. A first line too long for a headline is shortened there, and the body
+    keeps the whole message, so nothing is lost.
+    """
+    message = message.replace("\r\n", "\n").strip("\n")
+    if title and title.strip():
+        return _headline(title.strip()), message
+    first, _, rest = message.partition("\n")
+    first = first.strip()
+    if len(first) > MAX_POST_TITLE:
+        return _headline(first), message
+    return first, rest.strip("\n")
+
+
+def _headline(text: str) -> str:
+    """``text`` as a headline: shortened with an ellipsis past the limit."""
+    if len(text) <= MAX_POST_TITLE:
+        return text
+    return text[: MAX_POST_TITLE - 1].rstrip() + "…"
+
+
+def post_attributes(post: dict[str, Any]) -> dict[str, Any]:
+    """What an activity says about a post."""
+    author = post.get("author") or {}
+    return {
+        "post_id": post.get("id"),
+        "initiative_id": post.get("initiative_id"),
+        "title": post.get("name"),
+        "excerpt": post.get("excerpt") or None,
+        "author_id": author.get("id"),
+        "author": author.get("display_name") or author.get("username"),
+        "has_poll": post.get("poll") is not None,
+        "published_at": post.get("published_at"),
+    }

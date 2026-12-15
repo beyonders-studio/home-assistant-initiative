@@ -186,6 +186,13 @@ class InitiativeClient:
 
     # ------------------------------------------------------------- listings
 
+    async def initiatives(self, community_id: int) -> list[dict[str, Any]]:
+        """The community's initiatives the owner is in, each with what they may
+        open (``can.view``) and make (``can.create``) there, by tool kind.
+        """
+        body = await self.request("GET", f"/c/{community_id}/initiatives/")
+        return body if isinstance(body, list) else body.get("items", [])
+
     async def calendars(self, community_id: int) -> list[dict[str, Any]]:
         """A community's calendars the owner can see, archived ones left out."""
         return await self._paged(f"/c/{community_id}/calendars/", {"archived": "false"})
@@ -393,6 +400,18 @@ class InitiativeClient:
         await self.request(
             "DELETE", f"/c/{community_id}/calendar-events/{event_id}", params=params or None
         )
+
+    # ---------------------------------------------------------------- posts
+
+    async def read_post(self, community_id: int, post_id: int) -> dict[str, Any]:
+        """One notice on an initiative's board."""
+        return await self.request("GET", f"/c/{community_id}/posts/{post_id}")
+
+    async def create_post(self, community_id: int, payload: dict[str, Any]) -> dict[str, Any]:
+        """Post a notice; ``payload`` names its ``initiative_id``, its ``name``
+        and its Lexical ``body``.
+        """
+        return await self.request("POST", f"/c/{community_id}/posts/", payload=payload)
 
     # ------------------------------------------------------------- webhooks
 

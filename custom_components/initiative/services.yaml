@@ -127,3 +127,39 @@ decrement_counter:
           min: 0
           step: any
           mode: box
+
+create_post:
+  target:
+    entity:
+      integration: initiative
+      domain: notify
+  fields:
+    title:
+      example: "Bin day"
+      selector:
+        text:
+    message:
+      required: true
+      example: "The bins go out tonight."
+      selector:
+        text:
+          multiline: true
+    poll_options:
+      example: "Pizza, Curry"
+      selector:
+        text:
+          multiple: true
+    poll_question:
+      example: "What's for dinner?"
+      selector:
+        text:
+    poll_multiple:
+      default: false
+      selector:
+        boolean:
+    poll_closes:
+      selector:
+        datetime:
+    publish_at:
+      selector:
+        datetime:

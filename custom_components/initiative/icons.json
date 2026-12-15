@@ -13,6 +13,11 @@
         "default": "mdi:bell-ring-outline"
       }
     },
+    "notify": {
+      "board": {
+        "default": "mdi:bulletin-board"
+      }
+    },
     "sensor": {
       "open_tasks": {
         "default": "mdi:checkbox-blank-outline"
@@ -55,6 +60,9 @@
     },
     "decrement_counter": {
       "service": "mdi:minus-circle-outline"
+    },
+    "create_post": {
+      "service": "mdi:message-plus-outline"
     }
   }
 }

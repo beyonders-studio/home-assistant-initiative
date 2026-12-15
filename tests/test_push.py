@@ -30,7 +30,7 @@ from custom_components.initiative.const import (
 )
 from custom_components.initiative.push import signature_valid
 
-from .conftest import options, setup_integration, task
+from .conftest import options, post, setup_integration, task
 
 SECRET = "s" * 64
 
@@ -281,3 +281,55 @@ async def test_subscribes_to_counters(
         "counter.k1.deleted",
     ]
     assert push_entry.data[CONF_SUBSCRIPTIONS][0]["event_types"] == event_types
+
+
+async def test_post_published(
+    hass: HomeAssistant,
+    hass_client_no_auth: ClientSessionGenerator,
+    mock_client: AsyncMock,
+    push_entry: MockConfigEntry,
+) -> None:
+    """A post going up is activity, made now or reaching its scheduled time;
+    a draft for later, or another change to a post, is not, and nothing is
+    read again for them.
+    """
+    await setup_integration(hass, push_entry)
+    client = await hass_client_no_auth()
+    url = f"/api/webhook/{push_entry.data[CONF_WEBHOOK_ID]}"
+    refreshes = mock_client.tasks.await_count
+
+    async def deliver(event_id: str, action: str, changed: list[str]) -> None:
+        body = _envelope(
+            {
+                "event_type": f"posts.{action}",
+                "initiative_id": 3,
+                "resource": {"type": "posts", "id": 60},
+                "action": action,
+                "changed": changed,
+            },
+            event_id=event_id,
+        )
+        response = await client.post(url, data=body, headers=_sign(body))
+        assert response.status == 200
+        await hass.async_block_till_done()
+
+    # Made for later: a draft, nothing to say yet.
+    mock_client.read_post.return_value = post(60, "Bin day", is_published=False, published_at=None)
+    await deliver("p1", "created", [])
+    assert hass.states.get("event.home_activity").attributes.get("event_type") is None
+
+    # A reaction or an edit: not read at all.
+    await deliver("p2", "updated", ["reactions"])
+    assert mock_client.read_post.await_count == 1
+
+    # Its time comes.
+    mock_client.read_post.return_value = post(60, "Bin day", excerpt="Both of them", poll={})
+    await deliver("p3", "updated", ["published_at"])
+    state = hass.states.get("event.home_activity")
+    assert state.attributes["event_type"] == "post_published"
+    assert state.attributes["post_id"] == 60
+    assert state.attributes["title"] == "Bin day"
+    assert state.attributes["author"] == "Ada"
+    assert state.attributes["excerpt"] == "Both of them"
+    assert state.attributes["has_poll"] is True
+    assert mock_client.tasks.await_count == refreshes

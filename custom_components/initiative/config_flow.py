@@ -49,6 +49,7 @@ from .const import (
     CONF_COUNTER_GROUPS,
     CONF_MY_TASKS_CALENDAR,
     CONF_PEOPLE,
+    CONF_POST_BOARDS,
     CONF_PROJECTS,
     CONF_PUSH,
     CONF_SCAN_INTERVAL,
@@ -60,6 +61,7 @@ from .const import (
     LOGGER,
     MAX_SCAN_MINUTES,
     MIN_SCAN_MINUTES,
+    POST_KIND,
     item_key,
     parse_item_key,
 )
@@ -67,7 +69,7 @@ from .coordinator import counter_group_kind, person_issue_id
 
 CONF_PERSON = "person"
 #: The options naming what syncs, in the order :class:`SyncChoices` offers them.
-SYNCED = (CONF_CALENDARS, CONF_PROJECTS, CONF_COUNTER_GROUPS)
+SYNCED = (CONF_CALENDARS, CONF_PROJECTS, CONF_COUNTER_GROUPS, CONF_POST_BOARDS)
 
 URL_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.URL))
 KEY_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
@@ -129,6 +131,7 @@ class SyncChoices(NamedTuple):
     calendars: list[SelectOptionDict]
     projects: list[SelectOptionDict]
     counter_groups: list[SelectOptionDict]
+    post_boards: list[SelectOptionDict]
 
 
 async def sync_choices(
@@ -136,15 +139,29 @@ async def sync_choices(
     communities: Mapping[int, str],
     chosen: Iterable[int],
 ) -> SyncChoices:
-    """The calendars, projects and counter groups of the chosen communities."""
+    """The calendars, projects, counter groups and boards of the chosen
+    communities. A board is offered where the account may post.
+    """
     chosen = list(chosen)
     prefix = len(chosen) > 1
     calendars: list[SelectOptionDict] = []
     projects: list[SelectOptionDict] = []
     groups: list[SelectOptionDict] = []
+    boards: list[SelectOptionDict] = []
     for community_id in chosen:
         community = communities.get(community_id, str(community_id))
         initiatives: dict[int, str] = {}
+        for initiative in await client.initiatives(community_id):
+            initiatives[int(initiative["id"])] = initiative["name"]
+            if POST_KIND in ((initiative.get("can") or {}).get("create") or []):
+                boards.append(
+                    SelectOptionDict(
+                        value=item_key(community_id, initiative["id"]),
+                        label=f"{community} › {initiative['name']}"
+                        if prefix
+                        else initiative["name"],
+                    )
+                )
         for calendar in await client.calendars(community_id):
             label = f"{community} › {calendar['name']}" if prefix else calendar["name"]
             calendars.append(
@@ -173,7 +190,7 @@ async def sync_choices(
                     label=" › ".join(p for p in parts if p),
                 )
             )
-    return SyncChoices(*(_by_label(found) for found in (calendars, projects, groups)))
+    return SyncChoices(*(_by_label(found) for found in (calendars, projects, groups, boards)))
 
 
 def _by_label(options: list[SelectOptionDict]) -> list[SelectOptionDict]:
@@ -296,7 +313,7 @@ class InitiativeConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
     async def async_step_sync(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Choose the calendars and projects to sync."""
+        """Choose the calendars, projects, counter groups and boards to sync."""
         assert self._client is not None
         if user_input is not None:
             return self.async_create_entry(
@@ -307,6 +324,7 @@ class InitiativeConfigFlow(ConfigFlow, domain=DOMAIN):
                     CONF_CALENDARS: user_input.get(CONF_CALENDARS, []),
                     CONF_PROJECTS: user_input.get(CONF_PROJECTS, []),
                     CONF_COUNTER_GROUPS: user_input.get(CONF_COUNTER_GROUPS, []),
+                    CONF_POST_BOARDS: user_input.get(CONF_POST_BOARDS, []),
                     CONF_MY_TASKS_CALENDAR: user_input.get(CONF_MY_TASKS_CALENDAR, True),
                     CONF_PUSH: user_input.get(CONF_PUSH, False),
                     CONF_SCAN_INTERVAL: DEFAULT_SCAN_MINUTES,
@@ -328,6 +346,9 @@ class InitiativeConfigFlow(ConfigFlow, domain=DOMAIN):
                     ),
                     vol.Optional(CONF_COUNTER_GROUPS, default=[]): _multi(
                         choices.counter_groups, dropdown=True
+                    ),
+                    vol.Optional(CONF_POST_BOARDS, default=[]): _multi(
+                        choices.post_boards, dropdown=True
                     ),
                     vol.Optional(CONF_MY_TASKS_CALENDAR, default=True): BooleanSelector(),
                     vol.Optional(CONF_PUSH, default=False): BooleanSelector(),
@@ -562,7 +583,7 @@ class InitiativeOptionsFlow(OptionsFlowWithReload):
         )
 
     async def async_step_sync(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        """Choose the calendars, projects and counter groups."""
+        """Choose the calendars, projects, counter groups and boards."""
         chosen = self._options[CONF_COMMUNITIES]
         if user_input is not None:
             return self.async_create_entry(

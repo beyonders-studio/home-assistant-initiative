@@ -22,6 +22,7 @@ from custom_components.initiative.const import (
     CONF_COMMUNITIES,
     CONF_COUNTER_GROUPS,
     CONF_MY_TASKS_CALENDAR,
+    CONF_POST_BOARDS,
     CONF_PROJECTS,
     CONF_PUSH,
     CONF_SCAN_INTERVAL,
@@ -66,6 +67,7 @@ async def test_full_flow(hass: HomeAssistant, mock_client: AsyncMock) -> None:
             CONF_CALENDARS: ["1:20"],
             CONF_PROJECTS: ["1:10"],
             CONF_COUNTER_GROUPS: ["1:30"],
+            CONF_POST_BOARDS: ["1:3"],
             CONF_PUSH: True,
         },
     )
@@ -77,6 +79,7 @@ async def test_full_flow(hass: HomeAssistant, mock_client: AsyncMock) -> None:
         CONF_CALENDARS: ["1:20"],
         CONF_PROJECTS: ["1:10"],
         CONF_COUNTER_GROUPS: ["1:30"],
+        CONF_POST_BOARDS: ["1:3"],
         CONF_MY_TASKS_CALENDAR: True,
         CONF_PUSH: True,
         CONF_SCAN_INTERVAL: 5,
@@ -100,6 +103,9 @@ async def test_one_community_skips_choosing(hass: HomeAssistant, mock_client: As
     groups = next(v for k, v in schema.items() if k == CONF_COUNTER_GROUPS)
     assert groups.config["options"] == [{"value": "1:30", "label": "House › Scores"}]
     mock_client.plugin_tool_rows.assert_awaited_once_with(1, GROUP_KIND, initiative_id=3)
+    # Only the boards the account may post to.
+    boards = next(v for k, v in schema.items() if k == CONF_POST_BOARDS)
+    assert boards.config["options"] == [{"value": "1:3", "label": "House"}]
 
 
 async def test_no_counters_plugin(hass: HomeAssistant, mock_client: AsyncMock) -> None:
@@ -230,12 +236,18 @@ async def test_options_flow(
     assert result["step_id"] == "sync"
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        {CONF_CALENDARS: [], CONF_PROJECTS: ["1:10", "2:10"], CONF_COUNTER_GROUPS: ["2:30"]},
+        {
+            CONF_CALENDARS: [],
+            CONF_PROJECTS: ["1:10", "2:10"],
+            CONF_COUNTER_GROUPS: ["2:30"],
+            CONF_POST_BOARDS: ["2:3"],
+        },
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert config_entry.options[CONF_COMMUNITIES] == [1, 2]
     assert config_entry.options[CONF_PROJECTS] == ["1:10", "2:10"]
     assert config_entry.options[CONF_CALENDARS] == []
     assert config_entry.options[CONF_COUNTER_GROUPS] == ["2:30"]
+    assert config_entry.options[CONF_POST_BOARDS] == ["2:3"]
     assert config_entry.options[CONF_SCAN_INTERVAL] == 10
     assert config_entry.options[CONF_MY_TASKS_CALENDAR] is False

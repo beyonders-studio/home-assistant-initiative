@@ -26,6 +26,7 @@ from .const import (
     COMPLETED_VISIBLE_FOR,
     CONF_CALENDARS,
     CONF_COUNTER_GROUPS,
+    CONF_POST_BOARDS,
     CONF_PROJECTS,
     CONF_SCAN_INTERVAL,
     COUNTER_GROUP_KEY,
@@ -35,6 +36,7 @@ from .const import (
     EVENT_LOOKBACK,
     LOGGER,
     OPEN_CATEGORIES,
+    POST_KIND,
     item_key,
     parse_item_key,
 )
@@ -122,6 +124,18 @@ class CounterGroup:
 
 
 @dataclass(slots=True)
+class Board:
+    """A synced initiative's board, which notices are posted to."""
+
+    key: str
+    community_id: int
+    initiative_id: int
+    name: str
+    #: Whether the entry's account may post there.
+    can_post: bool
+
+
+@dataclass(slots=True)
 class Overview:
     """Counts across every community the account belongs to."""
 
@@ -140,6 +154,7 @@ class InitiativeData:
     calendars: dict[str, Calendar]
     overview: Overview
     counter_groups: dict[str, CounterGroup] = field(default_factory=dict)
+    boards: dict[str, Board] = field(default_factory=dict)
 
 
 def open_conditions() -> list[dict[str, Any]]:
@@ -302,15 +317,17 @@ class InitiativeCoordinator(DataUpdateCoordinator[InitiativeData]):
         projects_wanted = self._selected(CONF_PROJECTS)
         calendars_wanted = self._selected(CONF_CALENDARS)
         groups_wanted = self._selected(CONF_COUNTER_GROUPS)
+        boards_wanted = self._selected(CONF_POST_BOARDS)
 
         reachable = {int(c["id"]): c for c in await self.client.communities()}
         communities: dict[int, Community] = {}
         projects: dict[str, Project] = {}
         calendars: dict[str, Calendar] = {}
         counter_groups: dict[str, CounterGroup] = {}
+        boards: dict[str, Board] = {}
 
         for community_id in sorted(
-            set(projects_wanted) | set(calendars_wanted) | set(groups_wanted)
+            set(projects_wanted) | set(calendars_wanted) | set(groups_wanted) | set(boards_wanted)
         ):
             community = reachable.get(community_id)
             if community is None:
@@ -324,6 +341,8 @@ class InitiativeCoordinator(DataUpdateCoordinator[InitiativeData]):
                     calendars.update(await self._read_calendars(community_id, wanted, now))
                 if wanted := groups_wanted.get(community_id):
                     counter_groups.update(await self._read_counter_groups(community_id, wanted))
+                if wanted := boards_wanted.get(community_id):
+                    boards.update(await self._read_boards(community_id, wanted))
             except (InitiativeForbiddenError, InitiativeNotFoundError) as err:
                 LOGGER.warning("Community %s refused the key: %s", community_id, err)
 
@@ -333,6 +352,7 @@ class InitiativeCoordinator(DataUpdateCoordinator[InitiativeData]):
             calendars=calendars,
             overview=await read_overview(self.client),
             counter_groups=counter_groups,
+            boards=boards,
         )
 
     async def _read_projects(
@@ -409,6 +429,22 @@ class InitiativeCoordinator(DataUpdateCoordinator[InitiativeData]):
         for event in events:
             if (calendar := by_id.get(event["calendar_id"])) is not None:
                 calendar.events.append(event)
+        return found
+
+    async def _read_boards(self, community_id: int, wanted: set[int]) -> dict[str, Board]:
+        """The wanted initiatives' boards: one request for the community."""
+        found: dict[str, Board] = {}
+        for raw in await self.client.initiatives(community_id):
+            if raw["id"] not in wanted:
+                continue
+            key = item_key(community_id, raw["id"])
+            found[key] = Board(
+                key=key,
+                community_id=community_id,
+                initiative_id=raw["id"],
+                name=raw["name"],
+                can_post=POST_KIND in ((raw.get("can") or {}).get("create") or []),
+            )
         return found
 
     async def _read_counter_groups(

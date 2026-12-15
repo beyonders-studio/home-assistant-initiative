@@ -72,6 +72,10 @@ async def async_get_config_entry_diagnostics(
             }
             for key, group in data.counter_groups.items()
         },
+        "boards": {
+            key: {"initiative_id": board.initiative_id, "can_post": board.can_post}
+            for key, board in data.boards.items()
+        },
         "overview": {
             "open_tasks": data.overview.open_tasks,
             "overdue_tasks": data.overview.overdue_tasks,

@@ -6,8 +6,8 @@ integration keeps polling and raises a repair issue saying why.
 
 A subscription covering a whole community needs the community's Webhooks admin
 job; without it the integration subscribes once per initiative the synced
-projects, calendars and counter groups belong to, which any member of that
-initiative may do.
+projects, calendars, counter groups and boards belong to, which any member of
+that initiative may do.
 
 A community whose counter groups are synced is also subscribed to the Counters
 plug-in's changes, named by its kinds there; a subscription is made again when
@@ -43,6 +43,7 @@ from .const import (
     ACTIVITY_EVENT_CREATED,
     ACTIVITY_EVENT_DELETED,
     ACTIVITY_EVENT_UPDATED,
+    ACTIVITY_POST_PUBLISHED,
     ACTIVITY_TASK_ASSIGNED,
     ACTIVITY_TASK_COMPLETED,
     ACTIVITY_TASK_CREATED,
@@ -58,6 +59,7 @@ from .const import (
     SIGNAL_ACTIVITY,
     WEBHOOK_EVENT_TYPES,
 )
+from .convert import post_attributes
 
 if TYPE_CHECKING:
     from . import InitiativeConfigEntry
@@ -65,8 +67,10 @@ if TYPE_CHECKING:
 
 #: Deliveries older than this are refused, as Initiative's docs ask.
 MAX_SIGNATURE_AGE = 300
-#: Tasks read per delivery to tell a completion or an assignment apart.
+#: Tasks and posts read per delivery, to tell what a change was.
 MAX_TASK_READS = 20
+#: The resource a post's changes name.
+POST_RESOURCE = "posts"
 
 STATUS_DISABLED = "disabled"
 STATUS_ACTIVE = "active"
@@ -231,7 +235,12 @@ class PushManager:
     def _wanted_initiatives(self, community_id: int) -> set[int]:
         data = self.coordinator.data
         found: set[int] = set()
-        synced = (*data.projects.values(), *data.calendars.values(), *data.counter_groups.values())
+        synced = (
+            *data.projects.values(),
+            *data.calendars.values(),
+            *data.counter_groups.values(),
+            *data.boards.values(),
+        )
         for item in synced:
             if item.community_id == community_id and item.initiative_id is not None:
                 found.add(item.initiative_id)
@@ -387,7 +396,11 @@ class PushManager:
                 LOGGER.debug("Could not read what change %s was about: %s", change, err)
 
         # Read before refreshing: an assignment is told by what the task was.
-        await self.coordinator.async_request_refresh()
+        # Nothing read holds a post, so a delivery only about posts reads nothing.
+        if not changes or any(
+            (change.get("resource") or {}).get("type") != POST_RESOURCE for change in changes
+        ):
+            await self.coordinator.async_request_refresh()
         signal = SIGNAL_ACTIVITY.format(self.entry.entry_id)
         for activity in activities:
             async_dispatcher_send(
@@ -440,6 +453,9 @@ class PushManager:
                 )
             ]
 
+        if kind == POST_RESOURCE:
+            return await self._async_post_activities(community_id, change, budget)
+
         if kind != "tasks":
             return []
         base = {"task_id": resource_id, "project_id": parents.get("projects")}
@@ -488,3 +504,25 @@ class PushManager:
         if assigned_now and not assigned_before and (action == "created" or "assignees" in changed):
             found.append(Activity(community_id, ACTIVITY_TASK_ASSIGNED, base))
         return found
+
+    async def _async_post_activities(
+        self, community_id: int, change: dict[str, Any], budget: list[int]
+    ) -> list[Activity]:
+        """A post going up: made now, or a scheduled one reaching its time.
+        A post made for later is a draft until then, and says nothing yet.
+        """
+        action = change.get("action")
+        changed = set(change.get("changed") or [])
+        if action == "updated" and "published_at" not in changed:
+            return []
+        if action not in ("created", "updated") or budget[0] <= 0:
+            return []
+        budget[0] -= 1
+        post_id = (change.get("resource") or {}).get("id")
+        try:
+            post = await self.client.read_post(community_id, post_id)
+        except InitiativeNotFoundError, InitiativeForbiddenError:
+            return []
+        if not post.get("is_published", post.get("published_at") is not None):
+            return []
+        return [Activity(community_id, ACTIVITY_POST_PUBLISHED, post_attributes(post))]

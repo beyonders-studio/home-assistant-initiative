@@ -181,6 +181,30 @@ def counter(counter_id: int, name: str, count: float, **fields: Any) -> dict[str
     }
 
 
+#: The initiatives of community 1: the account may post on House's board,
+#: and only read Garden's.
+INITIATIVES = [
+    {"id": 3, "name": "House", "can": {"view": ["project", "post"], "create": ["project", "post"]}},
+    {"id": 4, "name": "Garden", "can": {"view": ["post"], "create": []}},
+]
+
+
+def post(post_id: int, name: str, **fields: Any) -> dict[str, Any]:
+    """A post as Initiative answers it."""
+    return {
+        "id": post_id,
+        "initiative_id": 3,
+        "name": name,
+        "excerpt": "",
+        "author": {"id": 7, "username": "ada", "display_name": "Ada"},
+        "published_at": "2026-12-08T12:00:00+00:00",
+        "is_published": True,
+        "scheduled_for": None,
+        "poll": None,
+        **fields,
+    }
+
+
 COUNTERS = [
     counter(31, "Laps", 4, min=0, max=10),
     counter(32, "Raised", 120.5, step=0.5, initial_count=100),
@@ -244,6 +268,8 @@ def mock_client() -> Generator[AsyncMock]:
         client.webhook_subscriptions.return_value = []
         client.create_task.return_value = {"id": 99, "title": "New"}
         client.tool_counts.return_value = {"projects": {3: 1}, GROUP_KIND: {3: 1}}
+        client.initiatives.return_value = copy.deepcopy(INITIATIVES)
+        client.create_post.return_value = post(60, "New")
         client.plugin_tool.return_value = COUNTER_TOOL
         client.plugin_tool_row.return_value = COUNTER_GROUP
         client.plugin_tool_rows.side_effect = lambda community_id, kind, **where: (
@@ -272,6 +298,7 @@ def sam_client(mock_client: AsyncMock) -> AsyncMock:
         {**TASKS[1], "community_name": "Home", "project_name": "Chores"}
     ]
     client.create_task.return_value = {"id": 98, "title": "Sam's"}
+    client.create_post.return_value = post(61, "Sam's", author={"id": 8, "username": "sam"})
     mock_client.by_key[SAM_KEY] = client
     return client
 

@@ -10,7 +10,14 @@ from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .api import normalize_url
-from .const import CONF_CALENDARS, CONF_COUNTER_GROUPS, CONF_PROJECTS, DOMAIN, parse_item_key
+from .const import (
+    CONF_CALENDARS,
+    CONF_COUNTER_GROUPS,
+    CONF_POST_BOARDS,
+    CONF_PROJECTS,
+    DOMAIN,
+    parse_item_key,
+)
 from .coordinator import InitiativeCoordinator
 from .people import Actor, Person, acting_ha_user
 
@@ -26,10 +33,12 @@ def entry_uid(entry: InitiativeConfigEntry) -> str:
 
 
 def selected_communities(entry: InitiativeConfigEntry) -> set[int]:
-    """The communities the entry syncs a calendar, project or counter group from."""
+    """The communities the entry syncs a calendar, project, counter group or
+    board from.
+    """
     return {
         parse_item_key(key)[0]
-        for option in (CONF_CALENDARS, CONF_PROJECTS, CONF_COUNTER_GROUPS)
+        for option in (CONF_CALENDARS, CONF_PROJECTS, CONF_COUNTER_GROUPS, CONF_POST_BOARDS)
         for key in entry.options.get(option, [])
     }
 
