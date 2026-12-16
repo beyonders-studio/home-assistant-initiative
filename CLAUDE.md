@@ -42,6 +42,7 @@ shadows the standard library's `calendar`.
 - **Minimum Home Assistant is 2026.9** (`hacs.json`, which the Marketplace still reads). It replaced voluptuous with
   `probatio`; schemas import `try: import probatio as vol / except ImportError: import
   voluptuous as vol`.
+- **Minimum Initiative is 0.85.0** (README.md): an older server answers 404 to these paths.
 - **Words live in `strings.json`**, copied to `translations/en.json`. Exceptions use
   `translation_domain`/`translation_key`, never an English message. Write plainly: say
   what happened and what to do, in the user's terms.
@@ -80,7 +81,8 @@ shadows the standard library's `calendar`.
 - Counters are a tool plug-in, not a built-in tool. Its routes are the generic
   `/c/{id}/plugin-tools/{kind}/…`, and its kinds differ per install
   (`counter_group.<uid>`, with `counter.<uid>` items under it): find them from
-  `/tools/counts/by-initiative` and `GET /plugin-tools/{kind}`, never hard-code them.
+  `/tools/counts/by-initiative` and `GET /plugin-tools/{kind}/declaration`, never hard-code
+  them.
   `POST …/{row_id}/step` moves a counter atomically within its bounds. Webhook events
   name the kinds (`counter.<uid>.updated`).
 - The API's source and OpenAPI spec are in the Initiative repo (`backend/app/api`).

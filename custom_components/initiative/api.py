@@ -70,14 +70,11 @@ def iso(value: datetime) -> str:
     return value.isoformat()
 
 
-def _detail(body: Any) -> str | None:
+def _code(body: Any) -> str | None:
     if isinstance(body, Mapping):
-        detail = body.get("detail")
-        if isinstance(detail, str):
-            return detail
-        error = body.get("error")
-        if isinstance(error, str):
-            return error
+        code = body.get("code")
+        if isinstance(code, str):
+            return code
     return None
 
 
@@ -132,7 +129,7 @@ class InitiativeClient:
         status = response.status
         if status < 400:
             return body
-        code = _detail(body)
+        code = _code(body)
         if status == 401:
             raise InitiativeAuthError(status=status, code=code)
         if status == 403:
@@ -175,12 +172,13 @@ class InitiativeClient:
 
     async def communities(self) -> list[dict[str, Any]]:
         """The communities the key's owner belongs to."""
-        return await self.request("GET", "/communities/")
+        body = await self.request("GET", "/communities")
+        return body["items"]
 
     async def unread_notification_count(self) -> int:
         """How many of the owner's notifications are unread."""
         body = await self.request(
-            "GET", "/notifications/", params={"limit": 1, "unread_only": "true"}
+            "GET", "/notifications", params={"limit": 1, "unread_only": "true"}
         )
         return int(body.get("unread_count") or 0)
 
@@ -190,17 +188,17 @@ class InitiativeClient:
         """The community's initiatives the owner is in, each with what they may
         open (``can.view``) and make (``can.create``) there, by tool kind.
         """
-        body = await self.request("GET", f"/c/{community_id}/initiatives/")
-        return body if isinstance(body, list) else body.get("items", [])
+        body = await self.request("GET", f"/c/{community_id}/initiatives")
+        return body["items"]
 
     async def calendars(self, community_id: int) -> list[dict[str, Any]]:
         """A community's calendars the owner can see, archived ones left out."""
-        return await self._paged(f"/c/{community_id}/calendars/", {"archived": "false"})
+        return await self._paged(f"/c/{community_id}/calendars", {"archived": "false"})
 
     async def projects(self, community_id: int) -> list[dict[str, Any]]:
         """A community's projects the owner can see, with their statuses."""
         return await self._paged(
-            f"/c/{community_id}/projects/",
+            f"/c/{community_id}/projects",
             {"archived": "false", "is_template": "false"},
         )
 
@@ -208,13 +206,13 @@ class InitiativeClient:
         self,
         community_id: int,
         conditions: list[dict[str, Any]],
-        sorting: list[dict[str, str]] | None = None,
+        sort: str | None = None,
     ) -> list[dict[str, Any]]:
         """A community's tasks matching ``conditions``."""
         params: dict[str, Any] = {"conditions": conditions}
-        if sorting:
-            params["sorting"] = sorting
-        return await self._paged(f"/c/{community_id}/tasks/", params)
+        if sort:
+            params["sort"] = sort
+        return await self._paged(f"/c/{community_id}/tasks", params)
 
     async def my_task_count(self, conditions: list[dict[str, Any]]) -> int:
         """How many tasks assigned to the owner match ``conditions``."""
@@ -242,7 +240,7 @@ class InitiativeClient:
         params.extend(("calendar_ids", calendar_id) for calendar_id in calendar_ids)
         if tz:
             params.append(("tz", tz))
-        body = await self.request("GET", f"/c/{community_id}/calendar-entries/", params=params)
+        body = await self.request("GET", f"/c/{community_id}/calendar-entries", params=params)
         return body["events"]
 
     async def my_task_entries(
@@ -275,7 +273,7 @@ class InitiativeClient:
 
     async def plugin_tool(self, community_id: int, kind: str) -> dict[str, Any]:
         """A tool plug-in's tool as it declares it: its fields and its items'."""
-        return await self.request("GET", f"/c/{community_id}/plugin-tools/{kind}")
+        return await self.request("GET", f"/c/{community_id}/plugin-tools/{kind}/declaration")
 
     async def plugin_tool_rows(
         self,
@@ -293,7 +291,7 @@ class InitiativeClient:
             params["initiative_id"] = initiative_id
         if parent_id is not None:
             params["parent_id"] = parent_id
-        return await self._paged(f"/c/{community_id}/plugin-tools/{kind}/", params)
+        return await self._paged(f"/c/{community_id}/plugin-tools/{kind}", params)
 
     async def plugin_tool_row(self, community_id: int, kind: str, row_id: int) -> dict[str, Any]:
         """One row of a tool plug-in's tool or of one of its items."""
@@ -339,7 +337,7 @@ class InitiativeClient:
 
     async def create_task(self, community_id: int, payload: dict[str, Any]) -> dict[str, Any]:
         """Create a task; ``payload`` names its ``project_id``."""
-        return await self.request("POST", f"/c/{community_id}/tasks/", payload=payload)
+        return await self.request("POST", f"/c/{community_id}/tasks", payload=payload)
 
     async def update_task(
         self, community_id: int, task_id: int, payload: dict[str, Any]
@@ -365,7 +363,7 @@ class InitiativeClient:
         """Comment on a task."""
         return await self.request(
             "POST",
-            f"/c/{community_id}/comments/",
+            f"/c/{community_id}/comments",
             payload={"content": content, "subject_type": "task", "subject_id": task_id},
         )
 
@@ -373,7 +371,7 @@ class InitiativeClient:
 
     async def create_event(self, community_id: int, payload: dict[str, Any]) -> dict[str, Any]:
         """Create an event; ``payload`` names its ``calendar_id``."""
-        return await self.request("POST", f"/c/{community_id}/calendar-events/", payload=payload)
+        return await self.request("POST", f"/c/{community_id}/calendar-events", payload=payload)
 
     async def update_event(
         self, community_id: int, event_id: int, payload: dict[str, Any]
@@ -411,14 +409,14 @@ class InitiativeClient:
         """Post a notice; ``payload`` names its ``initiative_id``, its ``name``
         and its Lexical ``body``.
         """
-        return await self.request("POST", f"/c/{community_id}/posts/", payload=payload)
+        return await self.request("POST", f"/c/{community_id}/posts", payload=payload)
 
     # ------------------------------------------------------------- webhooks
 
     async def webhook_subscriptions(self, community_id: int) -> list[dict[str, Any]]:
         """The community's webhook subscriptions the owner can reach."""
         body = await self.request("GET", f"/c/{community_id}/webhooks/subscriptions")
-        return body if isinstance(body, list) else body.get("items", [])
+        return body["items"]
 
     async def create_webhook_subscription(
         self,
