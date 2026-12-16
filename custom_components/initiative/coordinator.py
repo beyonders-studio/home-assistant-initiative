@@ -391,7 +391,7 @@ class InitiativeCoordinator(DataUpdateCoordinator[InitiativeData]):
                     ],
                 },
             ],
-            sorting=[{"field": "position", "dir": "asc"}],
+            sort="position",
         )
         by_id = {project.id: project for project in found.values()}
         for task in tasks:

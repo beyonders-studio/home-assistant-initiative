@@ -27,7 +27,7 @@ Initiative installs from the Home Assistant Marketplace, as a repository added f
 3. Open **Initiative** and install it, then restart Home Assistant.
 4. **Settings › Devices & services › Add integration › Initiative.**
 
-Needs Home Assistant 2026.9 or later. Before 2026.11, the Marketplace was HACS: add the same repository under HACS's **Custom repositories** as an **Integration**.
+Needs Home Assistant 2026.9 or later, and a server running Initiative 0.85.0 or later. Before 2026.11, the Marketplace was HACS: add the same repository under HACS's **Custom repositories** as an **Integration**.
 
 ## Set up
 
